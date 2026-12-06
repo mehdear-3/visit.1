@@ -1,0 +1,48 @@
+/* همه‌ی انیمیشن‌های برنامه تو همین فایل‌اند. برای خاموش کردن همه، خط anim.css رو از index.html پاک کن. */
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes sheetUp{from{transform:translateY(70px);opacity:0}to{transform:none;opacity:1}}
+@keyframes popIn{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+@keyframes slideF{from{transform:translateX(-36px);opacity:0}to{transform:none;opacity:1}}
+@keyframes slideB{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.7)}65%{transform:scale(.85)}100%{transform:scale(1)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes drop{0%{transform:translateY(-26px) scale(.2);opacity:0}70%{transform:translateY(2px) scale(1.2);opacity:1}100%{transform:none;opacity:1}}
+@keyframes rise{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes ring{to{stroke-dashoffset:0}}
+
+.ov{animation:fade .22s ease}
+.sh{animation:sheetUp .42s cubic-bezier(.2,.9,.25,1.05)}
+@media(min-width:700px){.sh{animation-name:popIn}}
+.go-f{animation:slideF .45s cubic-bezier(.22,.8,.3,1)}
+.go-b{animation:slideB .45s cubic-bezier(.22,.8,.3,1)}
+
+.rv:not(.in){opacity:0;transform:translateY(20px) scale(.96)}
+.rv{transition:opacity .5s ease,transform .6s cubic-bezier(.2,.9,.3,1.12)}
+
+button,.card,.row{transition:transform .15s ease}
+button:active,.card:active,.row:active{transform:scale(.95)}
+.add:active{transform:scale(.85)}
+.bd.bump{animation:bump .55s}
+.fly{position:fixed;top:0;left:0;z-index:70;width:22px;height:22px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 7px rgba(232,101,15,.25);pointer-events:none}
+
+#toast{transform:translate(-50%,16px);transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.3,1.2)}
+#toast.show{transform:translate(-50%,0)}
+
+body,.card,.row,.box,.hd,nav,.sh,input,select,textarea{transition:background-color .4s,color .4s,border-color .4s}
+
+#splash .a1{stroke-dasharray:32;stroke-dashoffset:32;animation:draw .5s .2s ease forwards}
+#splash .a2{stroke-dasharray:32;stroke-dashoffset:32;animation:draw .5s .6s ease forwards}
+#splash .dt{transform-box:fill-box;transform-origin:center;opacity:0;animation:drop .55s 1s both}
+#splash .wm{opacity:0;animation:rise .6s .9s forwards}
+#splash .tg{opacity:0;animation:rise .6s 1.15s forwards}
+#splash .spin{opacity:0;animation:rise .4s 1.3s forwards,rot .8s linear infinite}
+
+.ok{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.55);color:#fff;font-size:18px;animation:fade .2s;transition:opacity .35s}
+.ok.out{opacity:0}
+.ok svg{width:96px;height:96px;fill:none;stroke:#2fae66;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ok circle{stroke-dasharray:145;stroke-dashoffset:145;animation:ring .6s ease forwards}
+.ok path{stroke:#fff;stroke-dasharray:40;stroke-dashoffset:40;animation:ring .4s .45s ease forwards}
+.ok b{opacity:0;animation:rise .4s .5s forwards}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv:not(.in){opacity:1;transform:none}#splash .a1,#splash .a2{stroke-dashoffset:0}#splash .dt,#splash .wm,#splash .tg,#splash .spin{opacity:1}}
