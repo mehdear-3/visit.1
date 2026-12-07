@@ -1,5 +1,5 @@
 
-const CACHE='visit-v10';
+const CACHE='visit-v11';
 
 const FILES=[
   './',
@@ -10,7 +10,7 @@ const FILES=[
   './icon-512.png',
 
   './style.css?v=8',
-  './theme.css?v=10',
+  './theme.css?v=11',
   './anim.css?v=8',
 
   './ui.js?v=8',
