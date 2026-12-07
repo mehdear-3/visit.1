@@ -1,5 +1,5 @@
 
-const CACHE='visit-v9';
+const CACHE='visit-v10';
 
 const FILES=[
   './',
@@ -10,7 +10,7 @@ const FILES=[
   './icon-512.png',
 
   './style.css?v=8',
-  './theme.css?v=8',
+  './theme.css?v=10',
   './anim.css?v=8',
 
   './ui.js?v=8',
@@ -27,7 +27,7 @@ const FILES=[
   './categories.js?v=8',
   './inventory.js?v=8',
   './safety.js?v=8',
-  './app.js?v=8',
+  './app.js?v=10',
   './motion.js?v=9'
 ];
 
@@ -62,16 +62,24 @@ self.addEventListener('fetch',event=>{
     event.respondWith((async()=>{
       try{
         const response=await fetch(request);
+
         if(response.ok){
           const cache=await caches.open(CACHE);
           await cache.put('./index.html',response.clone());
         }
+
         return response;
+
       }catch(error){
-        return await caches.match('./index.html',{cacheName:CACHE})
-          ||new Response('برنامه در حالت آفلاین در دسترس نیست.',{status:503});
+        return await caches.match('./index.html',{
+          cacheName:CACHE
+        })||new Response(
+          'برنامه در حالت آفلاین در دسترس نیست.',
+          {status:503}
+        );
       }
     })());
+
     return;
   }
 
@@ -92,11 +100,17 @@ self.addEventListener('fetch',event=>{
       }
 
       return response;
+
     }catch(error){
-      return new Response('این فایل در حالت آفلاین در دسترس نیست.',{
-        status:503,
-        headers:{'Content-Type':'text/plain; charset=utf-8'}
-      });
+      return new Response(
+        'این فایل در حالت آفلاین در دسترس نیست.',
+        {
+          status:503,
+          headers:{
+            'Content-Type':'text/plain; charset=utf-8'
+          }
+        }
+      );
     }
   })());
 });
