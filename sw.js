@@ -1,5 +1,5 @@
 
-const CACHE = 'visit-v7';
+const CACHE = 'visit-v8';
 
 const FILES = [
   './',
@@ -9,25 +9,25 @@ const FILES = [
   './icon-192.png',
   './icon-512.png',
 
-  './style.css?v=7',
-  './theme.css?v=7',
-  './anim.css?v=7',
+  './style.css?v=8',
+  './theme.css?v=8',
+  './anim.css?v=8',
 
-  './ui.js?v=7',
-  './db.js?v=7',
-  './products.js?v=7',
-  './cart.js?v=7',
-  './customers.js?v=7',
-  './catalog.js?v=7',
-  './order.js?v=7',
-  './invoice.js?v=7',
-  './crm.js?v=7',
-  './home.js?v=7',
-  './fx.js?v=7',
-  './categories.js?v=7',
-  './inventory.js?v=7',
-  './safety.js?v=7',
-  './app.js?v=7'
+  './ui.js?v=8',
+  './db.js?v=8',
+  './products.js?v=8',
+  './cart.js?v=8',
+  './customers.js?v=8',
+  './catalog.js?v=8',
+  './order.js?v=8',
+  './invoice.js?v=8',
+  './crm.js?v=8',
+  './home.js?v=8',
+  './fx.js?v=8',
+  './categories.js?v=8',
+  './inventory.js?v=8',
+  './safety.js?v=8',
+  './app.js?v=8'
 ];
 
 self.addEventListener('install', event => {
