@@ -1,5 +1,5 @@
 
-const CACHE = "visit-v15";
+const CACHE = "visit-v16";
 
 const FILES = [
   "./",
@@ -32,7 +32,7 @@ const FILES = [
   "./inventory.js?v=8",
   "./safety.js?v=8",
   "./calendar.js?v=1",
-  "./analytics.js?v=3",
+  "./analytics.js?v=4",
   "./app.js?v=10",
   "./motion.js?v=9",
   "./upgrade.js?v=1"
