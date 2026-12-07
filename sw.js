@@ -1,33 +1,35 @@
-// سیستم آفلاین ویزیت
-const CACHE = 'visit-v6';
+
+const CACHE = 'visit-v7';
 
 const FILES = [
   './',
   './index.html',
   './manifest.json',
   './logo.png',
+  './icon-192.png',
+  './icon-512.png',
 
-  './style.css',
-  './theme.css',
-  './anim.css',
+  './style.css?v=7',
+  './theme.css?v=7',
+  './anim.css?v=7',
 
-  './ui.js',
-  './db.js',
-  './products.js',
-  './categories.js',
-  './inventory.js',
-  './cart.js',
-  './customers.js',
-  './catalog.js',
-  './order.js',
-  './invoice.js',
-  './crm.js',
-  './home.js',
-  './fx.js',
-  './app.js'
+  './ui.js?v=7',
+  './db.js?v=7',
+  './products.js?v=7',
+  './cart.js?v=7',
+  './customers.js?v=7',
+  './catalog.js?v=7',
+  './order.js?v=7',
+  './invoice.js?v=7',
+  './crm.js?v=7',
+  './home.js?v=7',
+  './fx.js?v=7',
+  './categories.js?v=7',
+  './inventory.js?v=7',
+  './safety.js?v=7',
+  './app.js?v=7'
 ];
 
-// نصب و ذخیره فایل‌های اصلی
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
@@ -36,7 +38,6 @@ self.addEventListener('install', event => {
   );
 });
 
-// حذف کش نسخه‌های قبلی
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
@@ -49,7 +50,6 @@ self.addEventListener('activate', event => {
   );
 });
 
-// مدیریت درخواست‌ها
 self.addEventListener('fetch', event => {
   const request = event.request;
 
@@ -57,52 +57,59 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(request.url);
 
-  // منابع خارجی را مدیریت نمی‌کنیم
   if (url.origin !== self.location.origin) return;
 
-  // صفحات: ابتدا اینترنت، در نبود اینترنت نسخه ذخیره‌شده
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then(cache =>
-              cache.put('./index.html', copy)
-            );
-          }
-          return response;
-        })
-        .catch(async () => {
-          return await caches.match('./index.html') ||
-                 await caches.match('./');
-        })
-    );
-    return;
-  }
-
-  // فایل‌های برنامه: ابتدا حافظه، سپس اینترنت
-  event.respondWith(
-    caches.match(request).then(async cached => {
-      if (cached) return cached;
-
+    event.respondWith((async () => {
       try {
         const response = await fetch(request);
 
         if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache =>
-            cache.put(request, copy)
-          );
+          const cache = await caches.open(CACHE);
+          await cache.put('./index.html', response.clone());
         }
 
         return response;
       } catch (error) {
-        return new Response('این فایل در حالت آفلاین در دسترس نیست.', {
-          status: 503,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-        });
+        return await caches.match('./index.html', {
+          cacheName: CACHE
+        }) || new Response(
+          'برنامه در حالت آفلاین در دسترس نیست.',
+          { status: 503 }
+        );
       }
-    })
-  );
+    })());
+
+    return;
+  }
+
+  event.respondWith((async () => {
+    const cached = await caches.match(request, {
+      cacheName: CACHE,
+      ignoreSearch: true
+    });
+
+    if (cached) return cached;
+
+    try {
+      const response = await fetch(request);
+
+      if (response.ok) {
+        const cache = await caches.open(CACHE);
+        await cache.put(request, response.clone());
+      }
+
+      return response;
+    } catch (error) {
+      return new Response(
+        'این فایل در حالت آفلاین در دسترس نیست.',
+        {
+          status: 503,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8'
+          }
+        }
+      );
+    }
+  })());
 });
