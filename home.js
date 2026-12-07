@@ -17,17 +17,17 @@ V.views.home=()=>{
   const sec=(ti,...c)=>V.h('div',{class:'box'},V.h('b',{},ti),...c);
   return V.h('div',{class:'wrap'},V.hdr('ویزیت',V.h('span',{class:'mu'},V.jd(t))),V.h('div',{class:'pg'},
     V.h('div',{class:'mts'},m('فروش امروز',V.rial(sum(tdy))),m('فاکتور امروز',V.fa(tdy.length)),m('فروش این ماه',V.rial(sum(mon)))),
-    old&&V.h('div',{class:'hint warn',onclick:V.backup},'از اطلاعات پشتیبان نگرفتی. برای گرفتن پشتیبان همین‌جا بزن.'),
+    old?V.h('div',{class:'hint warn',onclick:V.backup},'از اطلاعات پشتیبان نگرفتی. برای گرفتن پشتیبان همین‌جا بزن.'):null,
     V.h('button',{class:'btn full',onclick:()=>{V.view='catalog';V.refresh()}},'شروع سفارش جدید'),
     V.h('button',{class:'btn sec full',onclick:V.enterCm},'حالت ارائه به مشتری'),
-    tdy.length>0&&sec('فاکتورهای امروز',
+    tdy.length?sec('فاکتورهای امروز',
       ...tdy.map(i=>V.h('div',{class:'ln',onclick:()=>V.invoice.show(i)},
         V.h('span',{},'فاکتور '+V.fa(i.no)+' — '+((i.cust&&i.cust.name)||'مشتری نقدی')),
-        V.h('b',{},V.rial(i.pay))))),
-    deficit.length>0&&sec('کالاهای دارای کسری انبار ('+V.fa(deficit.length)+')',
+        V.h('b',{},V.rial(i.pay))))):null,
+    deficit.length?sec('کالاهای دارای کسری انبار ('+V.fa(deficit.length)+')',
       ...deficit.slice(0,6).map(p=>V.h('div',{class:'ln',onclick:()=>V.detail(p)},
         V.h('span',{},p.name),
-        V.h('b',{style:'color:#ea580c'},V.fa(p.stock))))),
+        V.h('b',{style:'color:#ea580c'},V.fa(p.stock))))):null,
     sec('ویزیت‌های امروز و عقب‌افتاده',...(due.length?due.map(c=>V.h('div',{class:'ln',onclick:()=>V.startVisit(c.id)},V.h('span',{},c.name+(c.shop?' ('+c.shop+')':'')),V.h('span',{class:'mu'},V.jd(c.next)))):[V.h('div',{class:'mu'},'ویزیتی برای امروز نداری')])),
     sec('پرفروش‌های این ماه',...(tl.length?tl.map(([n,q])=>V.h('div',{class:'ln'},V.h('span',{},n),V.h('b',{},V.fa(q)))):[V.h('div',{class:'mu'},'هنوز فروشی ثبت نشده')])))};
 
