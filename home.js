@@ -1,3 +1,4 @@
+
 // صفحه‌ی امروز، منوی بیشتر، آرشیو، تنظیمات، پشتیبان، تغییر قیمت دسته‌ای، خروجی اکسل
 V.jm=iso=>new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric'}).formatToParts(new Date(iso+'T12:00:00'))
   .filter(p=>['year','month','relatedYear'].includes(p.type)).map(p=>p.value).join('-');
@@ -29,7 +30,7 @@ V.views.home=()=>{
         V.h('span',{},p.name),
         V.h('b',{style:'color:#ea580c'},V.fa(p.stock))))):null,
     sec('ویزیت‌های امروز و عقب‌افتاده',...(due.length?due.map(c=>V.h('div',{class:'ln',onclick:()=>V.startVisit(c.id)},V.h('span',{},c.name+(c.shop?' ('+c.shop+')':'')),V.h('span',{class:'mu'},V.jd(c.next)))):[V.h('div',{class:'mu'},'ویزیتی برای امروز نداری')])),
-    sec('پرفروش‌های این ماه',...(tl.length?tl.map(([n,q])=>V.h('div',{class:'ln'},V.h('span',{},n),V.h('b',{},V.fa(q)))):[V.h('div',{class:'mu'},'هنوز فروشی ثبت نشده')])))};
+    sec('پرفروش‌های این ماه',...(tl.length?tl.map(([n,q])=>V.h('div',{class:'ln'},V.h('span',{},n),V.h('b',{},V.fa(q)))):[V.h('div',{class:'mu'},'هنوز فروشی ثبت نشده')]))))};
 
 V.views.more=()=>V.h('div',{class:'wrap'},V.hdr('بیشتر'),V.h('div',{class:'pg'},
   [['📄','آرشیو فاکتورها',V.archive],['🏷️','قانون تخفیف پلکانی',V.tiersForm],['💲','تغییر قیمت دسته‌ای',V.bulkForm],['🧾','اطلاعات فروشنده',V.sellerForm],
