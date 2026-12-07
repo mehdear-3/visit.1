@@ -3,10 +3,15 @@ V.jm=iso=>new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numer
   .filter(p=>['year','month','relatedYear'].includes(p.type)).map(p=>p.value).join('-');
 
 V.views.home=()=>{
-  const t=V.today(),inv=V.S.inv,tdy=inv.filter(i=>i.date===t),sum=a=>a.reduce((s,i)=>s+i.pay,0),jm=V.jm(t),mon=inv.filter(i=>V.jm(i.date)===jm);
-  const top={};mon.forEach(i=>i.rows.forEach(r=>top[r.name]=(top[r.name]||0)+r.q));
+  const t=V.today(),inv=V.S.inv||[],tdy=inv.filter(i=>i.date===t),sum=a=>a.reduce((s,i)=>s+(Number(i.pay)||0),0),jm=V.jm(t),mon=inv.filter(i=>V.jm(i.date)===jm);
+  const top={};
+  mon.forEach(i=>(i.items||i.rows||[]).forEach(r=>{
+    const q=Number(r.qty||r.q)||0;
+    if(r.name)top[r.name]=(top[r.name]||0)+q;
+  }));
   const tl=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const due=V.S.custs.filter(c=>c.next&&c.next<=t).sort((a,b)=>a.next<b.next?-1:1);
+  const due=(V.S.custs||[]).filter(c=>c.next&&c.next<=t).sort((a,b)=>a.next<b.next?-1:1);
+  const deficit=(V.S.products||[]).filter(p=>p.stock!==undefined&&p.stock!==null&&p.stock!==''&&Number(p.stock)<0);
   const m=(l,v)=>V.h('div',{class:'mt'},V.h('div',{class:'mu'},l),V.h('b',{},v));
   const lb=V.S.set.lastBackup,old=!lb||Date.now()-lb>7*864e5;
   const sec=(ti,...c)=>V.h('div',{class:'box'},V.h('b',{},ti),...c);
@@ -15,8 +20,16 @@ V.views.home=()=>{
     old&&V.h('div',{class:'hint warn',onclick:V.backup},'از اطلاعات پشتیبان نگرفتی. برای گرفتن پشتیبان همین‌جا بزن.'),
     V.h('button',{class:'btn full',onclick:()=>{V.view='catalog';V.refresh()}},'شروع سفارش جدید'),
     V.h('button',{class:'btn sec full',onclick:V.enterCm},'حالت ارائه به مشتری'),
+    tdy.length>0&&sec('فاکتورهای امروز',
+      ...tdy.map(i=>V.h('div',{class:'ln',onclick:()=>V.invoice.show(i)},
+        V.h('span',{},'فاکتور '+V.fa(i.no)+' — '+((i.cust&&i.cust.name)||'مشتری نقدی')),
+        V.h('b',{},V.rial(i.pay))))),
+    deficit.length>0&&sec('کالاهای دارای کسری انبار ('+V.fa(deficit.length)+')',
+      ...deficit.slice(0,6).map(p=>V.h('div',{class:'ln',onclick:()=>V.detail(p)},
+        V.h('span',{},p.name),
+        V.h('b',{style:'color:#ea580c'},V.fa(p.stock))))),
     sec('ویزیت‌های امروز و عقب‌افتاده',...(due.length?due.map(c=>V.h('div',{class:'ln',onclick:()=>V.startVisit(c.id)},V.h('span',{},c.name+(c.shop?' ('+c.shop+')':'')),V.h('span',{class:'mu'},V.jd(c.next)))):[V.h('div',{class:'mu'},'ویزیتی برای امروز نداری')])),
-    sec('پرفروش‌های این ماه',...(tl.length?tl.map(([n,q])=>V.h('div',{class:'ln'},V.h('span',{},n),V.h('b',{},V.fa(q)))):[V.h('div',{class:'mu'},'هنوز فروشی ثبت نشده')]))))};
+    sec('پرفروش‌های این ماه',...(tl.length?tl.map(([n,q])=>V.h('div',{class:'ln'},V.h('span',{},n),V.h('b',{},V.fa(q)))):[V.h('div',{class:'mu'},'هنوز فروشی ثبت نشده')])))};
 
 V.views.more=()=>V.h('div',{class:'wrap'},V.hdr('بیشتر'),V.h('div',{class:'pg'},
   [['📄','آرشیو فاکتورها',V.archive],['🏷️','قانون تخفیف پلکانی',V.tiersForm],['💲','تغییر قیمت دسته‌ای',V.bulkForm],['🧾','اطلاعات فروشنده',V.sellerForm],
@@ -25,9 +38,13 @@ V.views.more=()=>V.h('div',{class:'wrap'},V.hdr('بیشتر'),V.h('div',{class:'
 
 V.archive=()=>{
   const box=V.h('div',{}),draw=q=>{const s=V.norm(q);
-    const l=V.S.inv.filter(i=>!s||V.norm(i.cust.name+' '+(i.cust.shop||'')+' '+i.no+' '+V.jd(i.date)).includes(s));
+    const l=(V.S.inv||[]).filter(i=>{
+      const cname=(i.cust&&i.cust.name)||'';
+      const cshop=(i.cust&&i.cust.shop)||'';
+      return !s||V.norm(cname+' '+cshop+' '+i.no+' '+V.jd(i.date)).includes(s);
+    });
     box.replaceChildren(...(l.length?l.map(i=>V.h('div',{class:'row',onclick:()=>V.invoice.show(i)},
-      V.h('div',{class:'inf'},V.h('b',{},'فاکتور '+V.fa(i.no)+' — '+i.cust.name),V.h('div',{class:'mu'},V.jd(i.date))),V.h('b',{},V.rial(i.pay))))
+      V.h('div',{class:'inf'},V.h('b',{},'فاکتور '+V.fa(i.no)+' — '+((i.cust&&i.cust.name)||'مشتری نقدی')),V.h('div',{class:'mu'},V.jd(i.date))),V.h('b',{},V.rial(i.pay))))
       :[V.h('div',{class:'empty'},'فاکتوری پیدا نشد')]))};
   V.sheet('آرشیو فاکتورها',V.h('input',{placeholder:'جستجو (مشتری، شماره، تاریخ)',oninput:e=>draw(e.target.value)}),V.h('div',{style:'margin-top:10px'},box));draw('')};
 
@@ -39,7 +56,7 @@ V.form=(title,fs,vals,save)=>{
 V.sellerForm=()=>{
   const s=V.S.set.seller||{};
   V.form('اطلاعات فروشنده (برای فاکتور)',[['name','نام فروشنده / شرکت *'],['phone','تلفن'],['addr','نشانی'],['eco','شماره اقتصادی / ثبتی'],['post','کد پستی'],['note','متن پایین فاکتور (مثلاً شماره حساب)'],['next','شماره‌ی فاکتور بعدی','numeric']],
-    {...s,next:(V.S.set.no||1000)+1},o=>{const n=V.num(o.next);delete o.next;V.S.set.seller=o;if(n)V.S.set.no=n-1;V.set();V.toast('ذخیره شد')})};
+    {...s,addr:s.addr||s.address||'',next:(V.S.set.no||1000)+1},o=>{const n=V.num(o.next);delete o.next;o.address=o.addr;V.S.set.seller=o;if(n)V.S.set.no=n-1;V.set();V.toast('ذخیره شد')})};
 
 V.tiersForm=()=>{
   const T=V.S.set.tiers||[],v={},fs=[];
@@ -79,5 +96,11 @@ V.restore=()=>{
 
 V.csv=()=>{
   const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"',l=[['شماره','تاریخ','مشتری','فروشگاه','تلفن','کالا','تعداد','قیمت واحد','تخفیف درصد','جمع ردیف'].map(q).join(',')];
-  V.S.inv.forEach(i=>i.rows.forEach(r=>l.push([i.no,V.jd(i.date),i.cust.name,i.cust.shop,i.cust.phone,r.name,r.q,r.price,r.d,Math.round(r.net)].map(q).join(','))));
+  (V.S.inv||[]).forEach(i=>(i.items||i.rows||[]).forEach(r=>{
+    const cu=i.cust||{};
+    const qty=Number(r.qty||r.q)||0;
+    const disc=Number(r.discPct||r.d)||0;
+    const tot=Math.round(Number(r.total||r.net)||0);
+    l.push([i.no,V.jd(i.date),cu.name||'',cu.shop||'',cu.phone||'',r.name||'',qty,r.price||0,disc,tot].map(q).join(','));
+  }));
   V.dl(URL.createObjectURL(new Blob(['\ufeff'+l.join('\n')],{type:'text/csv'})),'visit-invoices-'+V.today()+'.csv')};
