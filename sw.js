@@ -1,4 +1,5 @@
-const CACHE = "visit-v14";
+
+const CACHE = "visit-v15";
 
 const FILES = [
   "./",
@@ -16,7 +17,6 @@ const FILES = [
   "./upgrade.css?v=1",
 
   "./ui.js?v=8",
-  "./calendar.js?v=1",
   "./db.js?v=8",
   "./products.js?v=8",
   "./cart.js?v=8",
@@ -31,7 +31,8 @@ const FILES = [
   "./categories.js?v=8",
   "./inventory.js?v=8",
   "./safety.js?v=8",
-  "./analytics.js?v=2",
+  "./calendar.js?v=1",
+  "./analytics.js?v=3",
   "./app.js?v=10",
   "./motion.js?v=9",
   "./upgrade.js?v=1"
@@ -68,16 +69,23 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
+
         if (response.ok) {
           const cache = await caches.open(CACHE);
           await cache.put("./index.html", response.clone());
         }
+
         return response;
       } catch (error) {
-        return await caches.match("./index.html", { cacheName: CACHE }) ||
-          new Response("برنامه در حالت آفلاین در دسترس نیست.", { status: 503 });
+        return await caches.match("./index.html", {
+          cacheName: CACHE
+        }) || new Response(
+          "برنامه در حالت آفلاین در دسترس نیست.",
+          { status: 503 }
+        );
       }
     })());
+
     return;
   }
 
@@ -86,20 +94,28 @@ self.addEventListener("fetch", event => {
       cacheName: CACHE,
       ignoreSearch: true
     });
+
     if (cached) return cached;
 
     try {
       const response = await fetch(request);
+
       if (response.ok) {
         const cache = await caches.open(CACHE);
         await cache.put(request, response.clone());
       }
+
       return response;
     } catch (error) {
-      return new Response("این فایل در حالت آفلاین در دسترس نیست.", {
-        status: 503,
-        headers: { "Content-Type": "text/plain; charset=utf-8" }
-      });
+      return new Response(
+        "این فایل در حالت آفلاین در دسترس نیست.",
+        {
+          status: 503,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8"
+          }
+        }
+      );
     }
   })());
 });
