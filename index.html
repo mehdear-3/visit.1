@@ -15,23 +15,21 @@
 <link rel="stylesheet" href="style.css?v=8">
 <link rel="stylesheet" href="theme.css?v=11">
 <link rel="stylesheet" href="anim.css?v=8">
+<link rel="stylesheet" href="visit-updates.css?v=1">
 </head>
 <body>
 
-<div id="splash">
-<svg class="mk" viewBox="0 0 64 64" width="96" height="96" style="border-radius:22%">
-<rect width="64" height="64" rx="16" fill="#2d3540"/>
-<path class="a1" d="M17 22l15 25" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/>
-<path class="a2" d="M32 47l15-25" stroke="#e8650f" stroke-width="8" stroke-linecap="round" fill="none"/>
-<circle class="dt" cx="32" cy="15" r="4.5" fill="#e8650f"/>
-</svg>
-<div class="wm">ویزیت</div>
-<div class="tg">کاتالوگ و سفارش حضوری</div>
-<div class="spin"></div>
+<div id="splash" aria-label="در حال آماده‌سازی ویزیت">
+  <div class="splash-mark">
+    <img src="logo.png" alt="لوگوی ویزیت" width="96" height="96">
+  </div>
+  <div class="wm">ویزیت</div>
+  <div class="tg">کاتالوگ و سفارش حضوری</div>
+  <div class="splash-progress"><span></span></div>
 </div>
 
 <main id="main"></main>
-<nav id="nav"></nav>
+<nav id="nav" aria-label="ناوبری اصلی"></nav>
 <div id="toast"></div>
 
 <script src="ui.js?v=8"></script>
@@ -49,6 +47,7 @@
 <script src="categories.js?v=8"></script>
 <script src="inventory.js?v=8"></script>
 <script src="safety.js?v=8"></script>
+<script src="analytics.js?v=1"></script>
 <script src="app.js?v=10"></script>
 <script src="motion.js?v=9"></script>
 
