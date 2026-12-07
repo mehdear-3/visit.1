@@ -1,28 +1,30 @@
-
 // سیستم آفلاین ویزیت
-const CACHE = 'visit-v5';
+const CACHE = 'visit-v6';
 
 const FILES = [
   './',
   './index.html',
   './manifest.json',
+  './logo.png',
 
-  './style.css?v=4',
-  './theme.css?v=4',
-  './anim.css?v=4',
+  './style.css',
+  './theme.css',
+  './anim.css',
 
-  './ui.js?v=4',
-  './db.js?v=4',
-  './products.js?v=4',
-  './cart.js?v=4',
-  './customers.js?v=4',
-  './catalog.js?v=4',
-  './order.js?v=4',
-  './invoice.js?v=4',
-  './crm.js?v=4',
-  './home.js?v=4',
-  './fx.js?v=4',
-  './app.js?v=4'
+  './ui.js',
+  './db.js',
+  './products.js',
+  './categories.js',
+  './inventory.js',
+  './cart.js',
+  './customers.js',
+  './catalog.js',
+  './order.js',
+  './invoice.js',
+  './crm.js',
+  './home.js',
+  './fx.js',
+  './app.js'
 ];
 
 // نصب و ذخیره فایل‌های اصلی
