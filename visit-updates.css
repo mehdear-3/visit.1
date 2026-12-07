@@ -1,0 +1,271 @@
+/* VISIT — UI polish, fixed navigation and branded entrance motion */
+
+/* نوار ناوبری همیشه به لبه پایین صفحه متصل می‌ماند.
+   این قانون عمداً از body>* در theme.css قوی‌تر است. */
+body > #nav,
+#nav {
+  position: fixed !important;
+  right: 0 !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  top: auto !important;
+  width: 100%;
+  min-height: 62px;
+  z-index: 20 !important;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
+  margin: 0;
+  background: var(--card);
+  border-top: 1px solid var(--ln);
+  box-shadow: 0 -8px 24px rgba(0,0,0,.055);
+  transform: none !important;
+}
+
+/* دکمه‌های اصلی کپسولی */
+button.btn,
+a.btn,
+.btn {
+  border-radius: 999px !important;
+  min-height: 44px;
+  padding: 11px 20px;
+  letter-spacing: -.1px;
+  box-shadow: 0 3px 10px rgba(0,0,0,.055);
+  transition:
+    transform 180ms cubic-bezier(.2,.8,.2,1),
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.btn.sec {
+  box-shadow: none;
+}
+
+.btn:active,
+a.btn:active {
+  transform: scale(.965);
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+
+.chip {
+  border-radius: 999px;
+}
+
+.stp button {
+  border-radius: 14px;
+}
+
+input, select, textarea {
+  border-radius: 15px;
+}
+
+#nav button {
+  flex: 1;
+  min-width: 0;
+  max-width: 180px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  padding: 5px 2px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.35;
+  font-size: 11px;
+  color: var(--mu);
+}
+
+#nav button.on {
+  color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 9%, transparent);
+}
+
+#nav button:active {
+  transform: scale(.94);
+}
+
+/* فضای امن محتوا برای نوار پایین */
+body {
+  padding-bottom: calc(78px + env(safe-area-inset-bottom)) !important;
+}
+
+/* اسپلش با لوگوی اصلی ویزیت */
+#splash {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(232,101,15,.19), transparent 42%),
+    linear-gradient(145deg, #171c22 0%, #222831 55%, #171c22 100%);
+  gap: 13px;
+  isolation: isolate;
+}
+
+#splash::before,
+#splash::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  z-index: -1;
+}
+
+#splash::before {
+  width: min(78vw, 340px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(255,255,255,.075);
+  box-shadow:
+    0 0 0 22px rgba(255,255,255,.018),
+    0 0 0 58px rgba(255,255,255,.012);
+  animation: splash-orbit 8s linear infinite;
+}
+
+#splash::after {
+  width: min(58vw, 250px);
+  aspect-ratio: 1;
+  background: rgba(232,101,15,.10);
+  filter: blur(48px);
+  animation: splash-glow 3.6s ease-in-out infinite alternate;
+}
+
+.splash-mark {
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  border-radius: 30px;
+  position: relative;
+  animation: splash-mark-in 850ms cubic-bezier(.18,.85,.25,1) both,
+             splash-float 3.6s 900ms ease-in-out infinite;
+}
+
+.splash-mark::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 1px solid rgba(232,101,15,.55);
+  border-radius: 36px;
+  transform: rotate(-9deg) scale(.86);
+  opacity: 0;
+  animation: splash-ring-in 850ms 180ms cubic-bezier(.2,.8,.2,1) forwards;
+}
+
+.splash-mark img {
+  width: 96px;
+  height: 96px;
+  display: block;
+  object-fit: contain;
+  border-radius: 24px;
+  filter: drop-shadow(0 12px 28px rgba(0,0,0,.28));
+}
+
+#splash .wm {
+  font-size: 39px;
+  font-weight: 900;
+  letter-spacing: -.8px;
+  color: #fff;
+  opacity: 0;
+  animation: splash-text-in 650ms 300ms ease forwards;
+}
+
+#splash .wm::after {
+  width: 38%;
+  height: 3px;
+  margin-top: 7px;
+  animation: splash-line-in 650ms 650ms ease both;
+}
+
+#splash .tg {
+  color: #b9c0c8;
+  font-size: 13px;
+  opacity: 0;
+  animation: splash-text-in 650ms 480ms ease forwards;
+}
+
+.splash-progress {
+  width: 74px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: rgba(255,255,255,.13);
+  margin-top: 13px;
+}
+
+.splash-progress span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: #e8650f;
+  animation: splash-progress 1.25s ease-in-out infinite;
+}
+
+#splash.hide {
+  opacity: 0;
+  transform: scale(1.015);
+  filter: blur(3px);
+  transition:
+    opacity 420ms ease,
+    transform 520ms cubic-bezier(.2,.8,.2,1),
+    filter 420ms ease;
+}
+
+@keyframes splash-mark-in {
+  0% { opacity: 0; transform: translateY(20px) scale(.78) rotate(-8deg); }
+  65% { opacity: 1; transform: translateY(-3px) scale(1.035) rotate(1deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+}
+
+@keyframes splash-ring-in {
+  0% { opacity: 0; transform: rotate(-22deg) scale(.72); }
+  100% { opacity: .8; transform: rotate(-9deg) scale(1); }
+}
+
+@keyframes splash-float {
+  0%,100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+
+@keyframes splash-text-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes splash-line-in {
+  from { transform: scaleX(.2); opacity: .2; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes splash-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes splash-glow {
+  from { opacity: .55; transform: scale(.88); }
+  to { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes splash-progress {
+  0% { transform: translateX(180%); }
+  100% { transform: translateX(-280%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #splash::before,
+  #splash::after,
+  .splash-mark,
+  .splash-mark::before,
+  #splash .wm,
+  #splash .wm::after,
+  #splash .tg,
+  .splash-progress span {
+    animation: none !important;
+  }
+  #splash .wm,
+  #splash .tg {
+    opacity: 1;
+  }
+}
