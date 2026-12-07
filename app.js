@@ -216,7 +216,7 @@ const hideSplash=t0=>setTimeout(()=>{
     s.classList.add('hide');
     setTimeout(()=>s.remove(),600);
   }
-},Math.max(0,1600-(performance.now()-t0)));
+},Math.max(0,3600-(performance.now()-t0)));
 
 (async()=>{
   const t0=performance.now();
