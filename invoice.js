@@ -1,5 +1,5 @@
 // invoice.js
-// صدور و نمایش فاکتور فروش هماهنگ با ساختار V و IndexedDB
+// صدور و نمایش فاکتور فروش هماهنگ با ساختار V، CRM و IndexedDB
 
 window.V = window.V || {};
 V.invoice = V.invoice || {};
@@ -63,29 +63,35 @@ V.invoice = V.invoice || {};
     return chunks.join(" و ");
   }
 
-  function todayFa() {
-    try {
-      return new Intl.DateTimeFormat("fa-IR", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-      }).format(new Date());
-    } catch (_) {
-      return new Date().toISOString().slice(0, 10);
+  function formatDisplayDate(d) {
+    if (!d) {
+      try {
+        return new Intl.DateTimeFormat("fa-IR", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).format(new Date());
+      } catch (_) {
+        return new Date().toISOString().slice(0, 10);
+      }
     }
+    if (typeof V.jd === "function" && /^\d{4}-\d{2}-\d{2}/.test(String(d))) {
+      return V.jd(d);
+    }
+    return String(d);
   }
 
   function buildHtml(inv) {
     const currency = inv.currency || "ریال";
     const seller = inv.seller || {};
-    const buyer = inv.buyer || {};
+    const buyer = inv.cust || inv.buyer || {};
     const items = Array.isArray(inv.items) ? inv.items : [];
 
     const rowsHtml = items.map((it, i) => {
-      const qty = Number(it.qty) || 0;
+      const qty = Number(it.qty ?? it.q) || 0;
       const price = Number(it.price) || 0;
-      const discPct = Number(it.discPct) || 0;
-      const lineTotal = Number(it.total) || 0;
+      const discPct = Number(it.discPct ?? it.d) || 0;
+      const lineTotal = Number(it.total ?? it.net) || 0;
       const discText = discPct > 0 ? `${fmtNum(discPct)}٪` : "-";
       const codePart = it.code ? ` (${it.code})` : "";
       const backorderBadge = it.backorder
@@ -106,6 +112,7 @@ V.invoice = V.invoice || {};
     }).join("");
 
     const words = `${toPersianWords(inv.pay)} ${currency}`;
+    const dateLabel = formatDisplayDate(inv.date);
 
     return `<!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -316,7 +323,7 @@ V.invoice = V.invoice || {};
       </div>
       <div class="meta">
         <div><span>شماره:</span> ${inv.no}</div>
-        <div><span>تاریخ:</span> ${inv.date}</div>
+        <div><span>تاریخ:</span> ${dateLabel}</div>
       </div>
     </div>
     <div class="body">
@@ -366,7 +373,7 @@ V.invoice = V.invoice || {};
 </html>`;
   }
 
-  V.invoice.open = function (inv) {
+  V.invoice.show = V.invoice.open = function (inv) {
     const w = window.open("", "_blank");
     if (!w) {
       if (typeof V.toast === "function") V.toast("پنجره جدید را مرورگر مسدود کرد");
@@ -387,6 +394,7 @@ V.invoice = V.invoice || {};
     const cart = V.S.cart || {};
     const cust = (V.S.custs || []).find((x) => x.id === cart.cust) || {};
     const nextNo = (Number(V.S.set && V.S.set.no) || 1000) + 1;
+    const isoToday = new Date().toISOString().slice(0, 10);
 
     const items = c.rows.map((r) => {
       const p = r.p || {};
@@ -400,30 +408,37 @@ V.invoice = V.invoice || {};
       }
 
       return {
+        id: p.id,
         productId: p.id,
         code: p.code || "",
         name: p.name || "",
         unit: p.unit || "عدد",
+        q: qty,
         qty,
         price: Number(p.price) || 0,
+        d: Number(it.d) || 0,
         discPct: Number(it.d) || 0,
         total: Number(r.net) || 0,
         backorder
       };
     });
 
+    const buyerObj = {
+      id: cust.id || "",
+      name: cust.name || "",
+      shop: cust.shop || "",
+      phone: cust.phone || "",
+      address: cust.address || ""
+    };
+
     const inv = {
       id: Date.now(),
       no: nextNo,
-      date: todayFa(),
+      date: isoToday,
       currency: "ریال",
       seller: (V.S.set && V.S.set.seller) || {},
-      buyer: {
-        name: cust.name || "",
-        shop: cust.shop || "",
-        phone: cust.phone || "",
-        address: cust.address || ""
-      },
+      cust: buyerObj,
+      buyer: buyerObj,
       items,
       sub: Number(c.sub) || 0,
       pay: Number(c.pay) || 0
@@ -445,6 +460,6 @@ V.invoice = V.invoice || {};
     } catch (_) {}
 
     if (typeof V.refresh === "function") V.refresh();
-    V.invoice.open(inv);
+    V.invoice.show(inv);
   };
 })();
