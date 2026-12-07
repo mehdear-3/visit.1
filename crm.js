@@ -1,6 +1,21 @@
-// مشتری: یادآور ویزیت بعدی، تاریخچه‌ی خرید، تماس و واتساپ، شروع سفارش
+// مشتری: یادآور ویزیت بعدی، تاریخچه‌ی خرید، تکرار سریع سفارش، تماس و واتساپ، شروع سفارش
 V.wa=p=>{p=V.norm(p).replace(/\D/g,'');if(p[0]==='0')p='98'+p.slice(1);return 'https://wa.me/'+p};
 V.startVisit=id=>{V.S.cart.cust=id;V.saveCart();V.view='catalog';V.refresh()};
+
+V.reorderInvoice=(inv,custId)=>{
+  const items={};
+  (inv.items||[]).forEach(it=>{
+    const pid=it.productId||it.id;
+    const prod=(V.S.products||[]).find(p=>p.id===pid);
+    if(prod)items[pid]={q:Number(it.qty||it.q)||1,d:Number(it.discPct||it.d)||0};
+  });
+  if(!Object.keys(items).length){V.toast('کالاهای این فاکتور در کاتالوگ پیدا نشد');return}
+  V.S.cart={items,td:{t:'p',v:0},cust:custId||''};
+  V.saveCart();
+  V.view='cart';
+  V.refresh();
+  V.toast('اقلام فاکتور به سبد خرید اضافه شد');
+};
 
 V.custForm=(c,done)=>{
   const e=!!c;c=c||{};const f={};
@@ -16,7 +31,7 @@ V.custForm=(c,done)=>{
     if(!confirm('این مشتری حذف شود؟'))return;
     await V.db.del('customers',c.id);V.S.custs=V.S.custs.filter(x=>x.id!==c.id);
     if(V.S.cart.cust===c.id){V.S.cart.cust='';V.saveCart()}close();V.refresh()};
-  const hs=e?V.S.inv.filter(i=>i.cust.id===c.id):[],tel=V.norm(c.phone||c.tel||'').replace(/[^\d+]/g,'');
+  const hs=e?V.S.inv.filter(i=>(i.cust&&i.cust.id===c.id)||(i.buyer&&i.buyer.id===c.id)):[],tel=V.norm(c.phone||c.tel||'').replace(/[^\d+]/g,'');
   const close=V.sheet(e?'ویرایش مشتری':'مشتری جدید',
     e&&V.h('div',{class:'acts'},V.h('button',{class:'btn',onclick:()=>{close();V.startVisit(c.id)}},'شروع سفارش'),
       tel&&V.h('a',{class:'btn sec',href:'tel:'+tel},'تماس'),c.phone&&V.h('a',{class:'btn sec',href:V.wa(c.phone),target:'_blank'},'واتساپ')),
@@ -24,5 +39,9 @@ V.custForm=(c,done)=>{
       f[k]=t==='area'?V.h('textarea',{rows:2,value:c[k]||''}):V.h('input',{value:c[k]||'',type:t==='tel'?'tel':'text'}))),
     V.h('div',{class:'fld'},V.h('label',{},'یادآوری ویزیت بعدی'),ns),
     e&&V.h('div',{class:'box'},V.h('b',{},'تاریخچه‌ی خرید'+(hs.length?' — جمع: '+V.rial(hs.reduce((a,i)=>a+i.pay,0)):'')),
-      ...(hs.length?hs.map(i=>V.h('div',{class:'ln',onclick:()=>V.invoice.show(i)},V.h('span',{},'فاکتور '+V.fa(i.no)+'، '+V.jd(i.date)),V.h('b',{},V.rial(i.pay)))):[V.h('div',{class:'mu'},'هنوز خریدی ثبت نشده')])),
+      ...(hs.length?hs.map(i=>V.h('div',{class:'ln'},
+        V.h('span',{style:'cursor:pointer',onclick:()=>V.invoice.show(i)},'فاکتور '+V.fa(i.no)+'، '+(typeof V.jd==='function'?V.jd(i.date):i.date)),
+        V.h('div',{style:'display:flex;align-items:center;gap:8px'},
+          V.h('b',{style:'cursor:pointer',onclick:()=>V.invoice.show(i)},V.rial(i.pay)),
+          V.h('button',{class:'chip',onclick:ev=>{ev.stopPropagation();close();V.reorderInvoice(i,c.id)}},'تکرار')))):[V.h('div',{class:'mu'},'هنوز خریدی ثبت نشده')])),
     V.h('div',{class:'acts'},e&&V.h('button',{class:'btn bad',onclick:del},'حذف'),V.h('button',{class:'btn',onclick:save},'ذخیره')))};
