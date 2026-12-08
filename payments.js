@@ -43,9 +43,11 @@
       return;
     }
 
-    const dateInput = document.createElement('input');
-    dateInput.type = 'date';
-    dateInput.value = V.today();
+    const dateInput = V.h('input', {
+  type: 'date',
+  value: V.today(),
+  placeholder: 'سال/ماه/روز'
+});
 
     const field = V.h('div', { class: 'fld' },
       V.h('label', {}, 'تاریخ فاکتور'),
