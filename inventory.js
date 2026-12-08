@@ -4,13 +4,11 @@
 (function () {
   'use strict';
 
-  if (window.__VISIT_INVENTORY_V5__) return;
-  window.__VISIT_INVENTORY_V5__ = true;
+  if (window.__VISIT_INVENTORY_V6__) return;
+  window.__VISIT_INVENTORY_V6__ = true;
 
   const KEY = 'inventory_movements';
-  const num = n => Number(n) || 0;
 
-  // موجودی ثبت‌نشده را صفر فرض نمی‌کنیم
   const stock = p => {
     if (!p || p.stock === undefined || p.stock === null ||
         p.stock === '') return null;
@@ -103,9 +101,17 @@
                     (m.invoiceNo ? ' • فاکتور ' + V.fa(m.invoiceNo) : '')
                   ),
                   V.h('div', { class: 'iv-muted' },
-                    'موجودی قبل: ' + V.fa(m.before) +
+                    'موجودی قبل: ' +
+                    (m.before === null ? 'نامشخص' : V.fa(m.before)) +
                     ' | بعد: ' + V.fa(m.after)
-                  )
+                  ),
+                  ...(m.costAmount !== undefined ? [
+                    V.h('div', { class: 'iv-muted' },
+                      m.costKnown
+                        ? 'مبلغ خرید: ' + V.rial(m.costAmount)
+                        : 'مبلغ خرید ثبت نشده'
+                    )
+                  ] : [])
                 );
               })
             : [V.h('div', { class: 'empty' },
@@ -147,6 +153,11 @@
       placeholder: type === 'adjust' ? 'موجودی نهایی' : 'تعداد'
     });
 
+    const costInput = type === 'in' ? V.h('input', {
+      inputmode: 'decimal',
+      placeholder: 'قیمت خرید هر واحد به ریال (اختیاری)'
+    }) : null;
+
     const noteInput = V.h('input', {
       placeholder: 'توضیحات (اختیاری)'
     });
@@ -169,6 +180,12 @@
           : 'تعداد کالا'),
         qtyInput
       ),
+      ...(costInput ? [
+        V.h('div', { class: 'fld' },
+          V.h('label', {}, 'قیمت خرید هر واحد'),
+          costInput
+        )
+      ] : []),
       V.h('div', { class: 'fld' },
         V.h('label', {}, 'توضیحات'),
         noteInput
@@ -189,6 +206,26 @@
             return;
           }
 
+          const enteredCost = costInput && costInput.value.trim()
+            ? V.num(costInput.value) : null;
+
+          if (costInput && costInput.value.trim() &&
+              (!Number.isFinite(enteredCost) || enteredCost < 0)) {
+            V.toast('قیمت خرید معتبر وارد کن');
+            return;
+          }
+
+          const existingCost =
+            selected.costPrice !== undefined &&
+            selected.costPrice !== null &&
+            selected.costPrice !== '' &&
+            Number.isFinite(Number(selected.costPrice)) &&
+            Number(selected.costPrice) >= 0
+              ? Number(selected.costPrice) : null;
+
+          const unitCost = enteredCost !== null
+            ? enteredCost : existingCost;
+
           try {
             let updatedProduct = null;
 
@@ -201,7 +238,6 @@
               const ps = tx.objectStore('products');
               const ks = tx.objectStore('kv');
 
-              // شناسه با نوع اصلی خودش استفاده می‌شود
               const getProduct = ps.get(selected.id);
               const getHistory = ks.get(KEY);
 
@@ -214,6 +250,7 @@
                 if (failed || !productLoaded || !historyLoaded) return;
 
                 const p = getProduct.result;
+
                 if (!p) {
                   failed = true;
                   try { tx.abort(); } catch (_) {}
@@ -222,29 +259,43 @@
 
                 const before = stock(p);
 
-                if (before === null) {
+                // ورود و خروج روی موجودی نامشخص انجام نمی‌شود
+                if (before === null && type !== 'adjust') {
                   failed = true;
-                  V.toast('ابتدا موجودی اولیه این کالا را مشخص کن');
+                  V.toast(
+                    'ابتدا موجودی اولیه را از بخش اصلاح موجودی ثبت کن'
+                  );
                   try { tx.abort(); } catch (_) {}
                   return;
                 }
 
-                const after = type === 'in'
-                  ? before + value
-                  : type === 'out'
-                    ? before - value
-                    : value;
+                // اگر موجودی قبلی نامشخص باشد، اصلاح مقدار اولیه است
+                const after = before === null
+                  ? value
+                  : type === 'in'
+                    ? before + value
+                    : type === 'out'
+                      ? before - value
+                      : value;
 
                 updatedProduct = { ...p, stock: after };
+
+                if (type === 'in' && enteredCost !== null) {
+                  updatedProduct.costPrice = enteredCost;
+                }
+
                 ps.put(updatedProduct);
 
-                const delta = after - before;
+                const delta = before === null
+                  ? value
+                  : after - before;
 
-                history.push({
+                const movement = {
                   id: 'manual-' + Date.now() + '-' + String(p.id),
                   type: type === 'adjust' ? 'adjust' :
                     type === 'in' ? 'purchase' : 'out',
-                  direction: delta >= 0 ? 'in' : 'out',
+                  direction: before === null
+                    ? 'in' : delta >= 0 ? 'in' : 'out',
                   productId: p.id,
                   productName: p.name || '',
                   quantity: Math.abs(delta),
@@ -253,8 +304,16 @@
                   date: V.today(),
                   createdAt: new Date().toISOString(),
                   description: noteInput.value.trim() || labels[type]
-                });
+                };
 
+                if (type === 'in') {
+                  movement.unitCost = unitCost;
+                  movement.costAmount = unitCost === null
+                    ? null : value * unitCost;
+                  movement.costKnown = unitCost !== null;
+                }
+
+                history.push(movement);
                 ks.put({ k: KEY, v: history });
               };
 
@@ -332,7 +391,6 @@
         ? invoice.items
         : Array.isArray(invoice.rows) ? invoice.rows : [];
 
-      // شناسه اصلی حفظ می‌شود تا نوع عددی/رشته‌ای خراب نشود
       const quantities = new Map();
 
       items.forEach(item => {
@@ -401,7 +459,6 @@
           try { tx.abort(); } catch (_) {}
         };
 
-        // فقط یک درخواست برای هر کالا
         for (const entry of quantities.values()) {
           const request = ps.get(entry.id);
 
@@ -411,7 +468,6 @@
             if (p) {
               const before = stock(p);
 
-              // اگر موجودی این کالا قبلاً ثبت نشده، آن را صفر نمی‌کنیم
               if (before !== null) {
                 const after = before + entry.qty;
                 const updated = { ...p, stock: after };
