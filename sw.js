@@ -1,5 +1,5 @@
 
-const CACHE = "visit-v18";
+const CACHE = "visit-v19";
 
 const FILES = [
   "./",
@@ -9,7 +9,7 @@ const FILES = [
   "./icon-192.png",
   "./icon-512.png",
   "./invoice-pattern.png",
-  
+
   "./buttons.css?v=2",
   "./style.css?v=8",
   "./theme.css?v=11",
@@ -28,12 +28,13 @@ const FILES = [
   "./invoice-pattern.js?v=1",
   "./crm.js?v=8",
   "./home.js?v=8",
+  "./payments.js?v=1",
   "./fx.js?v=8",
   "./categories.js?v=8",
   "./inventory.js?v=8",
   "./safety.js?v=8",
   "./calendar.js?v=1",
-  "./analytics.js?v=4",
+  "./analytics.js?v=3",
   "./app.js?v=10",
   "./motion.js?v=9",
   "./upgrade.js?v=1"
@@ -61,9 +62,11 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   const request = event.request;
+
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
+
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
