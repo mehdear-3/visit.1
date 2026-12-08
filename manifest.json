@@ -1,7 +1,10 @@
+
 {
+  "id": "./",
   "name": "ویزیت",
   "short_name": "ویزیت",
   "lang": "fa",
+  "dir": "rtl",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
