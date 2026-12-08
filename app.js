@@ -1,4 +1,3 @@
-
 /* VISIT — App lifecycle and floating action cleanup */
 
 V.view='home';
@@ -159,7 +158,6 @@ V.ord={
   more:4
 };
 
-/* پاک‌سازی امکانات صفحه قبلی */
 V.cleanupPage=()=>{
   if(typeof V.catalogMotionCleanup==='function'){
     V.catalogMotionCleanup();
@@ -173,10 +171,24 @@ V.cleanupPage=()=>{
 V.render=()=>{
   const m=V.$('#main');
 
-  /* پیش از ساخت صفحه جدید */
   V.cleanupPage();
 
-  m.replaceChildren(V.views[V.view]());
+  const currentView=V.views&&V.views[V.view];
+
+  if(typeof currentView!=='function'){
+    const availableViews=V.views
+      ?Object.keys(V.views).filter(key=>
+        typeof V.views[key]==='function')
+      :[];
+
+    throw new Error(
+      'صفحه پیدا نشد: '+V.view+
+      ' | صفحات بارگذاری‌شده: '+
+      (availableViews.join('، ')||'هیچ‌کدام')
+    );
+  }
+
+  m.replaceChildren(currentView());
 
   if(V.lv!==V.view){
     const w=m.firstElementChild;
@@ -282,6 +294,7 @@ const hideSplash=t0=>setTimeout(()=>{
     }
 
   }catch(e){
+    console.error('VISIT STARTUP ERROR:',e);
     V.$('#main').textContent='خطا در راه‌اندازی: '+e.message;
   }
 
