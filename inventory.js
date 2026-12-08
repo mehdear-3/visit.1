@@ -4,8 +4,8 @@
 (function () {
   'use strict';
 
-  if (window.__VISIT_INVENTORY_V6__) return;
-  window.__VISIT_INVENTORY_V6__ = true;
+  if (window.__VISIT_INVENTORY_V7__) return;
+  window.__VISIT_INVENTORY_V7__ = true;
 
   const KEY = 'inventory_movements';
 
@@ -43,7 +43,6 @@
   `;
   document.head.append(style);
 
-  // تاریخچه گردش انبار
   function showMovementHistory() {
     const filter = V.h('select', {},
       V.h('option', { value: 'all' }, 'همه گردش‌ها'),
@@ -129,7 +128,6 @@
     draw();
   }
 
-  // فرم ورود، خروج و اصلاح موجودی
   function movementForm(type, selectedId) {
     const products = V.S.products || [];
 
@@ -259,7 +257,6 @@
 
                 const before = stock(p);
 
-                // ورود و خروج روی موجودی نامشخص انجام نمی‌شود
                 if (before === null && type !== 'adjust') {
                   failed = true;
                   V.toast(
@@ -269,7 +266,6 @@
                   return;
                 }
 
-                // اگر موجودی قبلی نامشخص باشد، اصلاح مقدار اولیه است
                 const after = before === null
                   ? value
                   : type === 'in'
@@ -361,9 +357,14 @@
     );
   }
 
-  // لغو فاکتور و برگشت یک‌باره موجودی
+  // لغو فاکتور: کنترل اتمیک و برگشت فقط خروجی واقعی انبار
   V.cancelInvoice = async function (invoice) {
-    if (!invoice || invoice.status === 'cancelled') {
+    if (!invoice || invoice.id === undefined || invoice.id === null) {
+      V.toast('اطلاعات فاکتور معتبر نیست');
+      return;
+    }
+
+    if (invoice.status === 'cancelled') {
       V.toast('این فاکتور قبلاً لغو شده است');
       return;
     }
@@ -371,9 +372,14 @@
     const reason = window.prompt('علت لغو فاکتور را وارد کن:');
     if (reason === null) return;
 
+    if (!reason.trim()) {
+      V.toast('علت لغو را وارد کن');
+      return;
+    }
+
     if (!window.confirm(
       'فاکتور شماره ' + V.fa(invoice.no) +
-      ' لغو شود؟\n\nموجودی کالاهای دارای موجودی ثبت‌شده به انبار برمی‌گردد.'
+      ' لغو شود؟ فقط موجودی‌ای که واقعاً هنگام فروش کم شده برمی‌گردد.'
     )) return;
 
     let moneyState = 'not_paid';
@@ -386,127 +392,214 @@
       ) ? 'refunded' : 'credit_due';
     }
 
+    let cancelledRecord = null;
+    const restored = [];
+
     try {
-      const items = Array.isArray(invoice.items)
-        ? invoice.items
-        : Array.isArray(invoice.rows) ? invoice.rows : [];
-
-      const quantities = new Map();
-
-      items.forEach(item => {
-        const id = item.productId ?? item.pid ?? item.id;
-        const qty = Number(item.qty ?? item.q) || 0;
-
-        if (id === undefined || id === null || qty <= 0) return;
-
-        const key = String(id);
-        const old = quantities.get(key);
-
-        if (old) {
-          old.qty += qty;
-        } else {
-          quantities.set(key, { id, qty });
-        }
-      });
-
-      const cancelled = {
-        ...invoice,
-        status: 'cancelled',
-        cancelledAt: new Date().toISOString(),
-        cancellationDate: V.today(),
-        cancellationReason: reason.trim(),
-        cancellationPaymentStatus: moneyState
-      };
-
-      const restored = [];
-
       await new Promise((resolve, reject) => {
         const tx = V.db.d.transaction(
           ['invoices', 'products', 'kv'],
           'readwrite'
         );
 
-        const is = tx.objectStore('invoices');
-        const ps = tx.objectStore('products');
-        const ks = tx.objectStore('kv');
+        const invoiceStore = tx.objectStore('invoices');
+        const productStore = tx.objectStore('products');
+        const kvStore = tx.objectStore('kv');
 
-        is.put(cancelled);
+        const invoiceRequest = invoiceStore.get(invoice.id);
+        const historyRequest = kvStore.get(KEY);
 
-        const historyRequest = ks.get(KEY);
+        let currentInvoice = null;
         let history = [];
+        let invoiceLoaded = false;
         let historyLoaded = false;
-        let pending = quantities.size;
+        let productsPending = 0;
         let failed = false;
-        let historySaved = false;
+        let finished = false;
 
-        const saveHistoryIfReady = () => {
-          if (failed || historySaved ||
-              !historyLoaded || pending !== 0) return;
+        const abort = message => {
+          if (failed) return;
+          failed = true;
+          try { tx.abort(); } catch (_) {}
+          if (message) console.warn(message);
+        };
 
-          historySaved = true;
-          ks.put({ k: KEY, v: history });
+        const finish = () => {
+          if (failed || finished ||
+              !invoiceLoaded || !historyLoaded ||
+              productsPending !== 0) return;
+
+          finished = true;
+
+          if (!currentInvoice) {
+            abort('Invoice not found');
+            return;
+          }
+
+          if (currentInvoice.status === 'cancelled') {
+            abort('Invoice already cancelled');
+            return;
+          }
+
+          // فقط گردش‌های فروش ثبت‌شده برای همین فاکتور
+          const alreadyCancelled = history.some(m =>
+            m.type === 'cancel' &&
+            String(m.invoiceId) === String(currentInvoice.id)
+          );
+
+          if (alreadyCancelled) {
+            abort('Cancellation movement already exists');
+            return;
+          }
+
+          cancelledRecord = {
+            ...currentInvoice,
+            status: 'cancelled',
+            cancelledAt: new Date().toISOString(),
+            cancellationDate: V.today(),
+            cancellationReason: reason.trim(),
+            cancellationPaymentStatus:
+              currentInvoice.paymentStatus === 'paid'
+                ? moneyState : 'not_paid'
+          };
+
+          invoiceStore.put(cancelledRecord);
+          kvStore.put({ k: KEY, v: history });
+        };
+
+        invoiceRequest.onsuccess = () => {
+          currentInvoice = invoiceRequest.result || null;
+          invoiceLoaded = true;
+
+          if (currentInvoice &&
+              currentInvoice.status === 'cancelled') {
+            abort('Invoice already cancelled');
+            return;
+          }
+
+          if (invoiceLoaded && historyLoaded) {
+            processMovements();
+          }
         };
 
         historyRequest.onsuccess = () => {
           const old = historyRequest.result;
           history = old && Array.isArray(old.v) ? old.v : [];
           historyLoaded = true;
-          saveHistoryIfReady();
+
+          if (invoiceLoaded) processMovements();
         };
 
-        historyRequest.onerror = () => {
-          failed = true;
-          try { tx.abort(); } catch (_) {}
+        invoiceRequest.onerror = historyRequest.onerror = () => {
+          abort('Could not read invoice or movement history');
         };
 
-        for (const entry of quantities.values()) {
-          const request = ps.get(entry.id);
+        const processMovements = () => {
+          if (failed || !invoiceLoaded || !historyLoaded ||
+              productsPending !== 0 || finished) return;
 
-          request.onsuccess = () => {
-            const p = request.result;
+          if (!currentInvoice) {
+            abort('Invoice not found');
+            return;
+          }
 
-            if (p) {
-              const before = stock(p);
+          if (currentInvoice.status === 'cancelled') {
+            abort('Invoice already cancelled');
+            return;
+          }
 
-              if (before !== null) {
-                const after = before + entry.qty;
-                const updated = { ...p, stock: after };
+          const alreadyCancelled = history.some(m =>
+            m.type === 'cancel' &&
+            String(m.invoiceId) === String(currentInvoice.id)
+          );
 
-                ps.put(updated);
-                restored.push(updated);
+          if (alreadyCancelled) {
+            abort('Cancellation movement already exists');
+            return;
+          }
 
-                history.push({
-                  id: 'cancel-' + String(cancelled.id) +
-                    '-' + String(p.id),
-                  type: 'cancel',
-                  direction: 'in',
-                  productId: p.id,
-                  productName: p.name || '',
-                  quantity: entry.qty,
-                  before,
-                  after,
-                  date: V.today(),
-                  createdAt: new Date().toISOString(),
-                  invoiceId: cancelled.id,
-                  invoiceNo: cancelled.no,
-                  description: 'برگشت کالا بابت لغو فاکتور'
-                });
+          // مبنای برگشت، گردش خروج واقعی است؛ نه تعداد کل فاکتور
+          const sales = history.filter(m =>
+            m.type === 'sale' &&
+            String(m.invoiceId) === String(currentInvoice.id)
+          );
+
+          const quantities = new Map();
+
+          sales.forEach(m => {
+            const id = m.productId;
+            const qty = Number(m.quantity);
+
+            if (id === undefined || id === null ||
+                !Number.isFinite(qty) || qty <= 0) return;
+
+            const key = String(id);
+            const old = quantities.get(key);
+
+            if (old) old.qty += qty;
+            else quantities.set(key, { id, qty });
+          });
+
+          productsPending = quantities.size;
+
+          const completeProductReads = () => {
+            if (productsPending === 0) finish();
+          };
+
+          if (!productsPending) {
+            finish();
+            return;
+          }
+
+          for (const entry of quantities.values()) {
+            const request = productStore.get(entry.id);
+
+            request.onsuccess = () => {
+              if (failed) return;
+
+              const p = request.result;
+
+              if (p) {
+                const before = stock(p);
+
+                // موجودی نامشخص را با حدس تغییر نمی‌دهیم
+                if (before !== null) {
+                  const after = before + entry.qty;
+                  const updated = { ...p, stock: after };
+
+                  productStore.put(updated);
+                  restored.push(updated);
+
+                  history.push({
+                    id: 'cancel-' + String(currentInvoice.id) +
+                      '-' + String(p.id),
+                    type: 'cancel',
+                    direction: 'in',
+                    productId: p.id,
+                    productName: p.name || '',
+                    quantity: entry.qty,
+                    before,
+                    after,
+                    date: V.today(),
+                    createdAt: new Date().toISOString(),
+                    invoiceId: currentInvoice.id,
+                    invoiceNo: currentInvoice.no,
+                    description: 'برگشت خروج واقعی کالا بابت لغو فاکتور'
+                  });
+                }
               }
-            }
 
-            pending--;
-            saveHistoryIfReady();
-          };
+              productsPending--;
+              completeProductReads();
+            };
 
-          request.onerror = () => {
-            failed = true;
-            try { tx.abort(); } catch (_) {}
-          };
-        }
+            request.onerror = () => {
+              abort('Could not read product');
+            };
+          }
+        };
 
-        if (pending === 0) saveHistoryIfReady();
-
-        tx.oncomplete = resolve;
+        tx.oncomplete = () => resolve();
         tx.onerror = () => reject(
           tx.error || new Error('خطا در لغو فاکتور')
         );
@@ -515,8 +608,13 @@
         );
       });
 
+      if (!cancelledRecord) {
+        throw new Error('Cancellation did not complete');
+      }
+
       V.S.inv = (V.S.inv || []).map(x =>
-        String(x.id) === String(invoice.id) ? cancelled : x
+        String(x.id) === String(cancelledRecord.id)
+          ? cancelledRecord : x
       );
 
       const restoredMap = new Map(
@@ -527,12 +625,22 @@
         restoredMap.get(String(p.id)) || p
       );
 
-      V.toast('فاکتور لغو و موجودی برگشت داده شد');
+      V.toast(
+        restored.length
+          ? 'فاکتور لغو و موجودی واقعی برگشت داده شد'
+          : 'فاکتور لغو شد؛ موجودی قابل برگشتی ثبت نشده بود'
+      );
+
       V.refresh();
 
     } catch (e) {
       console.error('Cancel invoice failed:', e);
-      V.toast('لغو فاکتور انجام نشد؛ اطلاعات تغییر نکرد');
+
+      V.toast(
+        String(e.message || '').includes('already cancelled')
+          ? 'این فاکتور قبلاً لغو شده است'
+          : 'لغو فاکتور انجام نشد؛ اطلاعات تغییر نکرد'
+      );
     }
   };
 
