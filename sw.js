@@ -1,5 +1,5 @@
 
-const CACHE = "visit-v16";
+const CACHE = "visit-v17";
 
 const FILES = [
   "./",
