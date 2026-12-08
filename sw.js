@@ -10,7 +10,7 @@ const FILES = [
   "./icon-512.png",
   "./invoice-pattern.png",
   
-  "./buttons.css?v=1",
+  "./buttons.css?v=2",
   "./style.css?v=8",
   "./theme.css?v=11",
   "./anim.css?v=8",
