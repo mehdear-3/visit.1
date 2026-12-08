@@ -8,6 +8,9 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone"
+  ],
   "orientation": "portrait",
   "background_color": "#222831",
   "theme_color": "#222831",
@@ -17,6 +20,7 @@
     "productivity",
     "utilities"
   ],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "icon-192.png",
