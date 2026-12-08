@@ -94,7 +94,7 @@
   min-height:100%;
   transform-style:preserve-3d;
   transform:rotateY(180deg);
-  transition:transform 900ms cubic-bezier(.2,.7,.15,1);
+  transition:none;
   will-change:transform;
 }
 
