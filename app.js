@@ -1,12 +1,11 @@
 
-// شروع برنامه: بارگذاری اطلاعات، منو، اسپلش، انتقال صفحه‌ها، حالت ارائه به مشتری و نصب PWA
+/* VISIT — App lifecycle and floating action cleanup */
 
 V.view='home';
 V.cm=false;
 
 V.set=()=>V.db.put('kv',{k:'settings',v:V.S.set});
 
-// هماهنگ‌سازی رنگ نوار مرورگر با تم
 V.syncThemeMeta=()=>{
   const t=V.theme();
   const dark=t==='dark'||
@@ -19,7 +18,6 @@ V.syncThemeMeta=()=>{
   document.documentElement.style.colorScheme=dark?'dark':'light';
 };
 
-// هماهنگی نوار مرورگر هنگام تغییر تم
 const oldCycleTheme=V.cycleTheme;
 V.cycleTheme=()=>{
   oldCycleTheme();
@@ -28,7 +26,6 @@ V.cycleTheme=()=>{
 
 V.syncThemeMeta();
 
-// تغییر خودکار رنگ نوار مرورگر با تغییر تم گوشی
 if(window.matchMedia){
   const media=window.matchMedia('(prefers-color-scheme: dark)');
   const updateThemeMeta=()=>{
@@ -38,11 +35,10 @@ if(window.matchMedia){
   if(media.addEventListener){
     media.addEventListener('change',updateThemeMeta);
   }else if(media.addListener){
-    media.addListener(updateThemeMeta);
+    media.addListener('change',updateThemeMeta);
   }
 }
 
-// هدر اختصاصی ویزیت
 V.hdr=(t,...x)=>{
   const mode=V.theme();
   const icon=mode==='dark'?'sun':mode==='light'?'moon':'auto';
@@ -163,8 +159,23 @@ V.ord={
   more:4
 };
 
+/* پاک‌سازی امکانات صفحه قبلی */
+V.cleanupPage=()=>{
+  if(typeof V.catalogMotionCleanup==='function'){
+    V.catalogMotionCleanup();
+    V.catalogMotionCleanup=null;
+  }
+
+  document.querySelectorAll('.visit-floating-action')
+    .forEach(el=>el.remove());
+};
+
 V.render=()=>{
   const m=V.$('#main');
+
+  /* پیش از ساخت صفحه جدید */
+  V.cleanupPage();
+
   m.replaceChildren(V.views[V.view]());
 
   if(V.lv!==V.view){
