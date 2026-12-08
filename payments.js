@@ -4,8 +4,8 @@
 (function () {
   'use strict';
 
-  if (window.__VISIT_PAYMENTS_V4__) return;
-  window.__VISIT_PAYMENTS_V4__ = true;
+  if (window.__VISIT_PAYMENTS_V5__) return;
+  window.__VISIT_PAYMENTS_V5__ = true;
 
   const money = n => V.rial(Number(n) || 0);
   const unpaid = inv => inv.paymentStatus === 'unpaid';
@@ -250,6 +250,16 @@
           q: qty,
           qty,
           price: Number(p.price) || 0,
+
+          // ذخیره قیمت خرید در لحظه صدور فاکتور
+          ...(current.costPrice !== undefined &&
+              current.costPrice !== null &&
+              current.costPrice !== '' &&
+              Number.isFinite(Number(current.costPrice)) &&
+              Number(current.costPrice) >= 0
+                ? { costPrice: Number(current.costPrice) }
+                : {}),
+
           d: Number(cartItem.d) || 0,
           discPct: Number(cartItem.d) || 0,
           total: Number(r.net) || 0,
