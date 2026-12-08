@@ -1,3 +1,4 @@
+
 // کالاها: کاتالوگ، جستجو، جزئیات و فرم ثبت/ویرایش
 V.views={};V.q='';V.cat='';
 V.cname=id=>(V.S.cats.find(c=>c.id===id)||{}).name||'';
@@ -32,32 +33,143 @@ V.detail=p=>{
       V.h('button',{class:'btn',onclick:()=>{V.setQty(p.id,q);close();V.refresh()}},'افزودن به سبد')))};
 
 V.prodForm=p=>{
-  const e=!!p;p=p||{};let imgs=[...(p.imgs||[])];
+  const e=!!p;
+  p=p||{};
+  let imgs=[...(p.imgs||[])];
+
   const L=(l,n)=>V.h('div',{class:'fld'},V.h('label',{},l),n);
-  const nm=V.h('input',{value:p.name||'',placeholder:'نام کالا'}),cd=V.h('input',{value:p.code||''}),
-    ct=V.h('input',{value:V.cname(p.cat),list:'cl',placeholder:'انتخاب یا نوشتن دسته‌ی جدید'}),
-    cl=V.h('datalist',{id:'cl'},V.S.cats.map(c=>V.h('option',{value:c.name}))),
-    un=V.h('input',{value:p.unit||'عدد'}),pr=V.h('input',{value:p.price?String(p.price):'',inputmode:'numeric',placeholder:'قیمت به ریال'}),
-    ds=V.h('textarea',{rows:3,value:p.desc||''});
+
+  const nm=V.h('input',{value:p.name||'',placeholder:'نام کالا'});
+  const cd=V.h('input',{value:p.code||''});
+  const ct=V.h('input',{value:V.cname(p.cat),list:'cl',placeholder:'انتخاب یا نوشتن دسته‌ی جدید'});
+  const cl=V.h('datalist',{id:'cl'},V.S.cats.map(c=>V.h('option',{value:c.name})));
+  const un=V.h('input',{value:p.unit||'عدد'});
+  const pr=V.h('input',{value:p.price?String(p.price):'',inputmode:'numeric',placeholder:'قیمت فروش به ریال'});
+  const cp=V.h('input',{
+    value:p.costPrice!==undefined&&p.costPrice!==null?String(p.costPrice):'',
+    inputmode:'numeric',
+    placeholder:'قیمت خرید به ریال (اختیاری)'
+  });
+  const ds=V.h('textarea',{rows:3,value:p.desc||''});
+
   const th=V.h('div',{class:'hs'});
-  const di=()=>th.replaceChildren(...imgs.map((s,i)=>V.h('div',{class:'th'},V.h('img',{src:s}),V.h('button',{onclick:()=>{imgs.splice(i,1);di()}},'✕'))));di();
-  const fi=V.h('input',{type:'file',accept:'image/*',multiple:true,onchange:async()=>{
-    for(const x of fi.files){const s=await V.img(x);if(s)imgs.push(s)}fi.value='';di()}});
+  const di=()=>th.replaceChildren(...imgs.map((s,i)=>
+    V.h('div',{class:'th'},
+      V.h('img',{src:s}),
+      V.h('button',{onclick:()=>{imgs.splice(i,1);di()}},'✕')
+    )
+  ));
+  di();
+
+  const fi=V.h('input',{
+    type:'file',
+    accept:'image/*',
+    multiple:true,
+    onchange:async()=>{
+      for(const x of fi.files){
+        const s=await V.img(x);
+        if(s)imgs.push(s);
+      }
+      fi.value='';
+      di();
+    }
+  });
+
   const save=async()=>{
-    const name=nm.value.trim(),price=V.num(pr.value);
-    if(!name||!price){V.toast('نام و قیمت را وارد کن');return}
-    let cat='';const cn=ct.value.trim();
-    if(cn){let c=V.S.cats.find(x=>x.name===cn);
-      if(!c){c={id:V.id(),name:cn};await V.db.put('categories',c);V.S.cats.push(c)}cat=c.id}
-    const np={id:p.id||V.id(),name,code:cd.value.trim(),cat,unit:un.value.trim(),price,desc:ds.value.trim(),imgs};
-    await V.db.put('products',np);
-    const i=V.S.products.findIndex(x=>x.id===np.id);
-    if(i<0)V.S.products.unshift(np);else V.S.products[i]=np;
-    close();V.refresh()};
+    const name=nm.value.trim();
+    const price=V.num(pr.value);
+    const costText=cp.value.trim();
+    const cost=costText===''?p.costPrice:V.num(costText);
+
+    if(!name||!price){
+      V.toast('نام و قیمت فروش را وارد کن');
+      return;
+    }
+
+    if(costText!==''&&(!Number.isFinite(cost)||cost<0)){
+      V.toast('قیمت خرید معتبر نیست');
+      return;
+    }
+
+    try{
+      let cat='';
+      const cn=ct.value.trim();
+
+      if(cn){
+        let c=V.S.cats.find(x=>x.name===cn);
+        if(!c){
+          c={id:V.id(),name:cn};
+          await V.db.put('categories',c);
+          V.S.cats.push(c);
+        }
+        cat=c.id;
+      }
+
+      // تمام فیلدهای قبلی کالا حفظ می‌شوند
+      const np={
+        ...p,
+        id:p.id||V.id(),
+        name,
+        code:cd.value.trim(),
+        cat,
+        unit:un.value.trim(),
+        price,
+        desc:ds.value.trim(),
+        imgs
+      };
+
+      // قیمت خرید خالی، اطلاعات قبلی را پاک نمی‌کند
+      if(costText!==''){
+        np.costPrice=cost;
+      }
+
+      await V.db.put('products',np);
+
+      const i=V.S.products.findIndex(x=>x.id===np.id);
+      if(i<0)V.S.products.unshift(np);
+      else V.S.products[i]=np;
+
+      close();
+      V.refresh();
+      V.toast('اطلاعات کالا ذخیره شد');
+
+    }catch(err){
+      console.error(err);
+      V.toast('ذخیره اطلاعات کالا انجام نشد');
+    }
+  };
+
   const del=async()=>{
     if(!confirm('این کالا حذف شود؟'))return;
-    await V.db.del('products',p.id);V.S.products=V.S.products.filter(x=>x.id!==p.id);
-    delete V.S.cart.items[p.id];V.saveCart();close();V.refresh()};
-  const close=V.sheet(e?'ویرایش کالا':'کالای جدید',L('نام کالا *',nm),L('کد کالا',cd),L('دسته',ct),cl,L('واحد',un),L('قیمت (ریال) *',pr),L('توضیحات',ds),
-    L('عکس‌ها (از گالری)',fi),th,
-    V.h('div',{class:'acts'},e&&V.h('button',{class:'btn bad',onclick:del},'حذف'),V.h('button',{class:'btn',onclick:save},'ذخیره')))};
+
+    try{
+      await V.db.del('products',p.id);
+      V.S.products=V.S.products.filter(x=>x.id!==p.id);
+      delete V.S.cart.items[p.id];
+      V.saveCart();
+      close();
+      V.refresh();
+    }catch(err){
+      console.error(err);
+      V.toast('حذف کالا انجام نشد');
+    }
+  };
+
+  const close=V.sheet(
+    e?'ویرایش کالا':'کالای جدید',
+    L('نام کالا *',nm),
+    L('کد کالا',cd),
+    L('دسته',ct),
+    cl,
+    L('واحد',un),
+    L('قیمت فروش (ریال) *',pr),
+    L('قیمت خرید (ریال)',cp),
+    L('توضیحات',ds),
+    L('عکس‌ها (از گالری)',fi),
+    th,
+    V.h('div',{class:'acts'},
+      e&&V.h('button',{class:'btn bad',onclick:del},'حذف'),
+      V.h('button',{class:'btn',onclick:save},'ذخیره')
+    )
+  );
+};
