@@ -1,4 +1,3 @@
-
 /* VISIT — Unified Motion System */
 
 :root{
@@ -14,33 +13,56 @@
   from{opacity:0}
   to{opacity:1}
 }
+
 @keyframes vPageIn{
   from{opacity:0;transform:translate3d(28px,0,0)}
   to{opacity:1;transform:translate3d(0,0,0)}
 }
+
 @keyframes vPageBack{
   from{opacity:0;transform:translate3d(-28px,0,0)}
   to{opacity:1;transform:translate3d(0,0,0)}
 }
+
 @keyframes vSheetIn{
   from{opacity:0;transform:translate3d(0,28px,0)}
   to{opacity:1;transform:translate3d(0,0,0)}
 }
+
 @keyframes vPop{
   from{opacity:0;transform:scale(.96)}
   to{opacity:1;transform:scale(1)}
 }
+
 @keyframes vRotate{
   to{transform:rotate(360deg)}
 }
+
 @keyframes vBump{
   0%,100%{transform:scale(1)}
   35%{transform:scale(1.14)}
   65%{transform:scale(.96)}
 }
+
 @keyframes vRise{
   from{opacity:0;transform:translate3d(0,12px,0)}
   to{opacity:1;transform:translate3d(0,0,0)}
+}
+
+/* ورود نمایشی محصولات */
+@keyframes vProductEnter{
+  0%{
+    opacity:0;
+    transform:translate3d(0,34px,0) scale(.88) rotate(-1.5deg);
+  }
+  65%{
+    opacity:1;
+    transform:translate3d(0,-5px,0) scale(1.025) rotate(.3deg);
+  }
+  100%{
+    opacity:1;
+    transform:translate3d(0,0,0) scale(1) rotate(0);
+  }
 }
 
 /* حرکت صفحه‌ها */
@@ -48,6 +70,7 @@
   animation:vPageIn var(--motion-page) var(--motion-ease) both;
   will-change:transform,opacity;
 }
+
 .go-b{
   animation:vPageBack var(--motion-page) var(--motion-ease) both;
   will-change:transform,opacity;
@@ -56,20 +79,44 @@
 /* پنجره‌ها */
 .ov{animation:vFade 180ms ease both}
 .sh{animation:vSheetIn 300ms var(--motion-spring) both}
+
 @media(min-width:700px){
   .sh{animation:vPop 220ms var(--motion-ease) both}
 }
 
-/* کارت‌ها */
+/* کارت‌های کاتالوگ */
+.catalog-grid .card.rv:not(.in){
+  opacity:0;
+  transform:translate3d(0,34px,0) scale(.88) rotate(-1.5deg);
+}
+
+.catalog-grid .card.rv{
+  opacity:0;
+  transform:translate3d(0,34px,0) scale(.88);
+  transition:
+    opacity 300ms ease,
+    transform 420ms cubic-bezier(.16,1,.3,1);
+  will-change:transform,opacity;
+}
+
+.catalog-grid .card.rv.in{
+  opacity:1;
+  transform:translate3d(0,0,0) scale(1) rotate(0);
+  will-change:auto;
+}
+
+/* کارت‌های سایر قسمت‌ها */
 .rv:not(.in){
   opacity:0;
   transform:translate3d(0,12px,0);
 }
+
 .rv{
   transition:
     opacity 260ms ease,
     transform 320ms var(--motion-ease);
 }
+
 .rv.in{
   opacity:1;
   transform:translate3d(0,0,0);
@@ -82,12 +129,20 @@ button,.card,.row{
     background-color var(--motion-fast) ease,
     border-color var(--motion-fast) ease;
 }
+
 button:active,.card:active,.row:active{
   transform:scale(.975);
 }
+
 .add:active{
   transform:scale(.91);
 }
+
+.catalog-grid .card:active{
+  transform:scale(.955);
+  transition-duration:90ms;
+}
+
 .bd.bump{animation:vBump 360ms ease}
 
 /* حباب افزودن به سبد */
@@ -110,6 +165,7 @@ button:active,.card:active,.row:active{
     opacity 180ms ease,
     transform 220ms var(--motion-ease);
 }
+
 #toast.show{
   transform:translate(-50%,0);
 }
@@ -127,17 +183,21 @@ input,select,textarea{
 .ok{
   animation:vFade 180ms ease both;
 }
+
 .ok.out{opacity:0}
+
 .ok svg circle{
   stroke-dasharray:145;
   stroke-dashoffset:145;
   animation:ring 500ms ease forwards;
 }
+
 .ok svg path{
   stroke-dasharray:40;
   stroke-dashoffset:40;
   animation:ring 350ms 250ms ease forwards;
 }
+
 .ok b{animation:vRise 300ms 250ms both}
 
 /* اسپلش */
@@ -146,6 +206,7 @@ input,select,textarea{
   stroke-dashoffset:32;
   animation:draw 450ms ease forwards;
 }
+
 #splash .a2{animation-delay:180ms}
 #splash .dt{animation:vPop 350ms 300ms both}
 #splash .wm{animation:vRise 400ms 250ms both}
@@ -160,7 +221,9 @@ input,select,textarea{
     transition-duration:.01ms!important;
     scroll-behavior:auto!important;
   }
-  .rv:not(.in){
+
+  .rv:not(.in),
+  .catalog-grid .card.rv:not(.in){
     opacity:1;
     transform:none;
   }
