@@ -1,10 +1,14 @@
 
-// صفحه‌ی امروز، منوی بیشتر، آرشیو، تنظیمات، پشتیبان، تغییر قیمت دسته‌ای، خروجی اکسل
+// صفحه امروز، آرشیو فاکتورها، تنظیمات و پشتیبان‌گیری
 V.jm=iso=>new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric'}).formatToParts(new Date(iso+'T12:00:00'))
   .filter(p=>['year','month','relatedYear'].includes(p.type)).map(p=>p.value).join('-');
 
+const activeInvoices=()=> (V.S.inv||[]).filter(i=>i.status!=='cancelled');
+
 V.views.home=()=>{
-  const t=V.today(),inv=V.S.inv||[],tdy=inv.filter(i=>i.date===t),sum=a=>a.reduce((s,i)=>s+(Number(i.pay)||0),0),jm=V.jm(t),mon=inv.filter(i=>V.jm(i.date)===jm);
+  const t=V.today(),inv=activeInvoices(),tdy=inv.filter(i=>i.date===t),
+    sum=a=>a.reduce((s,i)=>s+(Number(i.pay)||0),0),
+    jm=V.jm(t),mon=inv.filter(i=>V.jm(i.date)===jm);
   const top={};
   mon.forEach(i=>(i.items||i.rows||[]).forEach(r=>{
     const q=Number(r.qty||r.q)||0;
@@ -38,16 +42,59 @@ V.views.more=()=>V.h('div',{class:'wrap'},V.hdr('بیشتر'),V.h('div',{class:'
   .map(([i,l,fn])=>V.h('div',{class:'row cu',onclick:()=>fn()},V.h('span',{},i+'  '+l),V.h('span',{},'›')))));
 
 V.archive=()=>{
-  const box=V.h('div',{}),draw=q=>{const s=V.norm(q);
-    const l=(V.S.inv||[]).filter(i=>{
+  const box=V.h('div',{});
+  const search=V.h('input',{placeholder:'جستجو: مشتری، شماره یا تاریخ'});
+  const filter=V.h('select',{},
+    V.h('option',{value:'all'},'همه فاکتورها'),
+    V.h('option',{value:'active'},'فاکتورهای فعال'),
+    V.h('option',{value:'cancelled'},'فاکتورهای لغوشده')
+  );
+
+  const draw=()=>{
+    const s=V.norm(search.value);
+    const mode=filter.value;
+    const rows=(V.S.inv||[]).filter(i=>{
+      const cancelled=i.status==='cancelled';
+      if(mode==='active'&&cancelled)return false;
+      if(mode==='cancelled'&&!cancelled)return false;
       const cname=(i.cust&&i.cust.name)||'';
       const cshop=(i.cust&&i.cust.shop)||'';
-      return !s||V.norm(cname+' '+cshop+' '+i.no+' '+V.jd(i.date)).includes(s);
-    });
-    box.replaceChildren(...(l.length?l.map(i=>V.h('div',{class:'row',onclick:()=>V.invoice.show(i)},
-      V.h('div',{class:'inf'},V.h('b',{},'فاکتور '+V.fa(i.no)+' — '+((i.cust&&i.cust.name)||'مشتری نقدی')),V.h('div',{class:'mu'},V.jd(i.date))),V.h('b',{},V.rial(i.pay))))
-      :[V.h('div',{class:'empty'},'فاکتوری پیدا نشد')]))};
-  V.sheet('آرشیو فاکتورها',V.h('input',{placeholder:'جستجو (مشتری، شماره، تاریخ)',oninput:e=>draw(e.target.value)}),V.h('div',{style:'margin-top:10px'},box));draw('')};
+      return !s||V.norm(cname+' '+cshop+' '+i.no+' '+V.jd(i.date)+' '+(i.cust&&i.cust.phone||'')).includes(s);
+    }).sort((a,b)=>String(b.date).localeCompare(String(a.date))||Number(b.no)-Number(a.no));
+
+    box.replaceChildren(...(rows.length?rows.map(i=>{
+      const cancelled=i.status==='cancelled';
+      const row=V.h('div',{class:'box',style:'margin-top:10px'},
+        V.h('div',{class:'row',onclick:()=>V.invoice.show(i)},
+          V.h('div',{class:'inf'},
+            V.h('b',{},'فاکتور '+V.fa(i.no)+' — '+((i.cust&&i.cust.name)||'مشتری نقدی')),
+            V.h('div',{class:'mu'},V.jd(i.date)+' • '+(cancelled?'لغوشده':i.paymentStatus==='paid'?'پرداخت‌شده':'پرداخت‌نشده'))
+          ),
+          V.h('b',{},V.rial(i.pay))
+        )
+      );
+
+      if(cancelled){
+        row.append(V.h('div',{class:'mu',style:'margin-top:8px'},
+          'علت لغو: '+(i.cancellationReason||'ثبت نشده')
+        ));
+      }else{
+        row.append(V.h('button',{
+          class:'btn sec full',
+          style:'margin-top:8px',
+          onclick:()=>V.cancelInvoice?V.cancelInvoice(i):V.toast('امکان لغو فاکتور در دسترس نیست')
+        },'لغو این فاکتور'));
+      }
+
+      return row;
+    }):[V.h('div',{class:'empty'},'فاکتوری پیدا نشد')]));
+  };
+
+  search.oninput=draw;
+  filter.onchange=draw;
+  V.sheet('آرشیو فاکتورها',filter,search,box);
+  draw();
+};
 
 V.form=(title,fs,vals,save)=>{
   const f={};
@@ -96,8 +143,9 @@ V.restore=()=>{
   i.click()};
 
 V.csv=()=>{
-  const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"',l=[['شماره','تاریخ','مشتری','فروشگاه','تلفن','کالا','تعداد','قیمت واحد','تخفیف درصد','جمع ردیف'].map(q).join(',')];
-  (V.S.inv||[]).forEach(i=>(i.items||i.rows||[]).forEach(r=>{
+  const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"',
+    l=[['شماره','تاریخ','مشتری','فروشگاه','تلفن','کالا','تعداد','قیمت واحد','تخفیف درصد','جمع ردیف'].map(q).join(',')];
+  activeInvoices().forEach(i=>(i.items||i.rows||[]).forEach(r=>{
     const cu=i.cust||{};
     const qty=Number(r.qty||r.q)||0;
     const disc=Number(r.discPct||r.d)||0;
