@@ -4,18 +4,25 @@
 (function () {
   'use strict';
 
-  if (window.__VISIT_INVENTORY_V4__) return;
-  window.__VISIT_INVENTORY_V4__ = true;
+  if (window.__VISIT_INVENTORY_V5__) return;
+  window.__VISIT_INVENTORY_V5__ = true;
 
   const KEY = 'inventory_movements';
   const num = n => Number(n) || 0;
+
+  // موجودی ثبت‌نشده را صفر فرض نمی‌کنیم
   const stock = p => {
+    if (!p || p.stock === undefined || p.stock === null ||
+        p.stock === '') return null;
     const n = Number(p.stock);
-    return Number.isFinite(n) ? n : 0;
+    return Number.isFinite(n) ? n : null;
   };
-  const money = n => V.rial(num(n));
-  const activeInvoices = () =>
-    (V.S.inv || []).filter(x => x.status !== 'cancelled');
+
+  async function readMovements() {
+    const rows = await V.db.all('kv');
+    const item = rows.find(x => x.k === KEY);
+    return Array.isArray(item && item.v) ? item.v : [];
+  }
 
   const style = document.createElement('style');
   style.textContent = `
@@ -33,27 +40,13 @@
     .iv-neg{color:#e5484d!important}
     .iv-low{color:#e58a20!important}
     .iv-muted{font-size:11px;color:var(--mu);margin-top:4px}
-    .iv-section{margin-top:14px}
     .iv-move{padding:10px 0;border-bottom:1px solid var(--ln)}
     .iv-pill{font-size:11px;border-radius:999px;padding:3px 8px;background:var(--bg);border:1px solid var(--ln)}
-    .iv-cancel{color:#e5484d}
   `;
   document.head.append(style);
 
-  const line = (label, value) =>
-    V.h('div', { class: 'ln' },
-      V.h('span', {}, label),
-      V.h('b', {}, value)
-    );
-
-  async function readMovements() {
-    const rows = await V.db.all('kv');
-    const item = rows.find(x => x.k === KEY);
-    return Array.isArray(item && item.v) ? item.v : [];
-  }
-
+  // تاریخچه گردش انبار
   function showMovementHistory() {
-    const root = V.h('div', {});
     const filter = V.h('select', {},
       V.h('option', { value: 'all' }, 'همه گردش‌ها'),
       V.h('option', { value: 'in' }, 'ورود کالا'),
@@ -67,14 +60,13 @@
     const draw = async () => {
       try {
         const rows = await readMovements();
-        const selected = filter.value;
 
         const ordered = rows
-          .filter(x => selected === 'all' ||
-            (selected === 'cancel'
+          .filter(x => filter.value === 'all' ||
+            (filter.value === 'cancel'
               ? x.type === 'cancel'
-              : x.direction === selected ||
-                (selected === 'adjust' && x.type === 'adjust')))
+              : x.direction === filter.value ||
+                (filter.value === 'adjust' && x.type === 'adjust')))
           .sort((a, b) =>
             String(b.createdAt || '').localeCompare(
               String(a.createdAt || '')
@@ -83,24 +75,20 @@
 
         list.replaceChildren(
           ...(ordered.length
-            ? ordered.slice(0, 100).map(m => {
+            ? ordered.slice(0, 150).map(m => {
                 const incoming =
                   m.direction === 'in' || m.type === 'cancel';
 
                 return V.h('div', { class: 'iv-move' },
                   V.h('div', { class: 'ln' },
                     V.h('b', {}, m.productName || 'کالا'),
-                    V.h('span', {
-                      class: 'iv-pill'
-                    }, m.type === 'cancel'
-                      ? 'برگشت فاکتور'
-                      : m.type === 'sale'
-                        ? 'فروش'
-                        : m.type === 'purchase'
-                          ? 'خرید'
-                          : m.type === 'adjust'
-                            ? 'اصلاح موجودی'
-                            : incoming ? 'ورود' : 'خروج')
+                    V.h('span', { class: 'iv-pill' },
+                      m.type === 'cancel' ? 'برگشت فاکتور' :
+                      m.type === 'sale' ? 'فروش' :
+                      m.type === 'purchase' ? 'خرید' :
+                      m.type === 'adjust' ? 'اصلاح موجودی' :
+                      incoming ? 'ورود' : 'خروج'
+                    )
                   ),
                   V.h('div', { class: 'ln' },
                     V.h('span', { class: 'iv-muted' },
@@ -120,11 +108,9 @@
                   )
                 );
               })
-            : [
-                V.h('div', { class: 'empty' },
-                  'گردشی برای نمایش وجود ندارد'
-                )
-              ])
+            : [V.h('div', { class: 'empty' },
+                'گردشی برای نمایش وجود ندارد'
+              )])
         );
       } catch (e) {
         console.error(e);
@@ -137,19 +123,28 @@
     draw();
   }
 
-  // ثبت ورود، خروج و اصلاح موجودی در یک تراکنش
-  function movementForm(type) {
+  // فرم ورود، خروج و اصلاح موجودی
+  function movementForm(type, selectedId) {
+    const products = V.S.products || [];
+
+    if (!products.length) {
+      V.toast('هنوز کالایی ثبت نشده است');
+      return;
+    }
+
     const productSelect = V.h('select', {},
-      ...((V.S.products || []).map(p =>
-        V.h('option', { value: String(p.id) }, p.name)
-      ))
+      ...products.map(p =>
+        V.h('option', {
+          value: String(p.id),
+          selected: selectedId !== undefined &&
+            String(p.id) === String(selectedId)
+        }, p.name || 'کالای بدون نام')
+      )
     );
 
     const qtyInput = V.h('input', {
       inputmode: 'decimal',
-      placeholder: type === 'adjust'
-        ? 'موجودی نهایی'
-        : 'تعداد'
+      placeholder: type === 'adjust' ? 'موجودی نهایی' : 'تعداد'
     });
 
     const noteInput = V.h('input', {
@@ -164,31 +159,30 @@
 
     const close = V.sheet(
       labels[type],
-
       V.h('div', { class: 'fld' },
         V.h('label', {}, 'انتخاب کالا'),
         productSelect
       ),
-
       V.h('div', { class: 'fld' },
         V.h('label', {}, type === 'adjust'
           ? 'موجودی نهایی'
           : 'تعداد کالا'),
         qtyInput
       ),
-
       V.h('div', { class: 'fld' },
         V.h('label', {}, 'توضیحات'),
         noteInput
       ),
-
       V.h('button', {
         class: 'btn full',
         onclick: async () => {
-          const id = productSelect.value;
+          const selected = products.find(
+            p => String(p.id) === productSelect.value
+          );
+
           const value = V.num(qtyInput.value);
 
-          if (!id || !qtyInput.value.trim() ||
+          if (!selected || !qtyInput.value.trim() ||
               !Number.isFinite(value) || value < 0 ||
               (type !== 'adjust' && value <= 0)) {
             V.toast('مقدار معتبر وارد کن');
@@ -196,6 +190,8 @@
           }
 
           try {
+            let updatedProduct = null;
+
             await new Promise((resolve, reject) => {
               const tx = V.db.d.transaction(
                 ['products', 'kv'],
@@ -204,20 +200,35 @@
 
               const ps = tx.objectStore('products');
               const ks = tx.objectStore('kv');
-              const getProduct = ps.get(id);
+
+              // شناسه با نوع اصلی خودش استفاده می‌شود
+              const getProduct = ps.get(selected.id);
               const getHistory = ks.get(KEY);
 
-              let updatedProduct = null;
+              let productLoaded = false;
+              let historyLoaded = false;
+              let history = [];
+              let failed = false;
 
-              getProduct.onsuccess = () => {
+              const finish = () => {
+                if (failed || !productLoaded || !historyLoaded) return;
+
                 const p = getProduct.result;
-
                 if (!p) {
+                  failed = true;
                   try { tx.abort(); } catch (_) {}
                   return;
                 }
 
                 const before = stock(p);
+
+                if (before === null) {
+                  failed = true;
+                  V.toast('ابتدا موجودی اولیه این کالا را مشخص کن');
+                  try { tx.abort(); } catch (_) {}
+                  return;
+                }
+
                 const after = type === 'in'
                   ? before + value
                   : type === 'out'
@@ -227,56 +238,56 @@
                 updatedProduct = { ...p, stock: after };
                 ps.put(updatedProduct);
 
-                const history = getHistory.result &&
-                  Array.isArray(getHistory.result.v)
-                  ? getHistory.result.v
-                  : [];
-
                 const delta = after - before;
 
                 history.push({
-                  id: 'manual-' + Date.now() + '-' + id,
+                  id: 'manual-' + Date.now() + '-' + String(p.id),
                   type: type === 'adjust' ? 'adjust' :
                     type === 'in' ? 'purchase' : 'out',
                   direction: delta >= 0 ? 'in' : 'out',
-                  productId: id,
+                  productId: p.id,
                   productName: p.name || '',
                   quantity: Math.abs(delta),
                   before,
                   after,
                   date: V.today(),
                   createdAt: new Date().toISOString(),
-                  description: noteInput.value.trim() ||
-                    labels[type]
+                  description: noteInput.value.trim() || labels[type]
                 });
 
                 ks.put({ k: KEY, v: history });
               };
 
-              getProduct.onerror = () => {
+              getProduct.onsuccess = () => {
+                productLoaded = true;
+                finish();
+              };
+
+              getHistory.onsuccess = () => {
+                const old = getHistory.result;
+                history = old && Array.isArray(old.v) ? old.v : [];
+                historyLoaded = true;
+                finish();
+              };
+
+              getProduct.onerror = getHistory.onerror = () => {
+                failed = true;
                 try { tx.abort(); } catch (_) {}
               };
 
-              getHistory.onerror = () => {
-                try { tx.abort(); } catch (_) {}
-              };
-
-              tx.oncomplete = () => {
-                if (updatedProduct) {
-                  V.S.products = (V.S.products || []).map(p =>
-                    String(p.id) === String(id)
-                      ? updatedProduct : p
-                  );
-                }
-                resolve();
-              };
-
-              tx.onerror = () =>
-                reject(tx.error || new Error('خطای ذخیره'));
-
-              tx.onabort = () =>
-                reject(tx.error || new Error('تراکنش لغو شد'));
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(
+                tx.error || new Error('خطای ذخیره')
+              );
+              tx.onabort = () => reject(
+                tx.error || new Error('تراکنش لغو شد')
+              );
             });
+
+            V.S.products = (V.S.products || []).map(p =>
+              String(p.id) === String(updatedProduct.id)
+                ? updatedProduct : p
+            );
 
             close();
             V.toast('موجودی و تاریخچه به‌روزرسانی شد');
@@ -291,22 +302,19 @@
     );
   }
 
-  // لغو امن فاکتور؛ سابقه باقی می‌ماند و موجودی فقط یک بار برمی‌گردد
+  // لغو فاکتور و برگشت یک‌باره موجودی
   V.cancelInvoice = async function (invoice) {
     if (!invoice || invoice.status === 'cancelled') {
       V.toast('این فاکتور قبلاً لغو شده است');
       return;
     }
 
-    const reason = window.prompt(
-      'علت لغو فاکتور را وارد کن:'
-    );
-
+    const reason = window.prompt('علت لغو فاکتور را وارد کن:');
     if (reason === null) return;
 
     if (!window.confirm(
       'فاکتور شماره ' + V.fa(invoice.no) +
-      ' لغو شود؟\n\nموجودی کالاهای آن به انبار برمی‌گردد.'
+      ' لغو شود؟\n\nموجودی کالاهای دارای موجودی ثبت‌شده به انبار برمی‌گردد.'
     )) return;
 
     let moneyState = 'not_paid';
@@ -324,21 +332,25 @@
         ? invoice.items
         : Array.isArray(invoice.rows) ? invoice.rows : [];
 
+      // شناسه اصلی حفظ می‌شود تا نوع عددی/رشته‌ای خراب نشود
       const quantities = new Map();
 
       items.forEach(item => {
-        const id = item.productId || item.pid || item.id;
+        const id = item.productId ?? item.pid ?? item.id;
         const qty = Number(item.qty ?? item.q) || 0;
 
-        if (!id || qty <= 0) return;
+        if (id === undefined || id === null || qty <= 0) return;
 
-        quantities.set(
-          String(id),
-          (quantities.get(String(id)) || 0) + qty
-        );
+        const key = String(id);
+        const old = quantities.get(key);
+
+        if (old) {
+          old.qty += qty;
+        } else {
+          quantities.set(key, { id, qty });
+        }
       });
 
-      const restored = [];
       const cancelled = {
         ...invoice,
         status: 'cancelled',
@@ -347,6 +359,8 @@
         cancellationReason: reason.trim(),
         cancellationPaymentStatus: moneyState
       };
+
+      const restored = [];
 
       await new Promise((resolve, reject) => {
         const tx = V.db.d.transaction(
@@ -362,80 +376,87 @@
 
         const historyRequest = ks.get(KEY);
         let history = [];
+        let historyLoaded = false;
+        let pending = quantities.size;
+        let failed = false;
+        let historySaved = false;
+
+        const saveHistoryIfReady = () => {
+          if (failed || historySaved ||
+              !historyLoaded || pending !== 0) return;
+
+          historySaved = true;
+          ks.put({ k: KEY, v: history });
+        };
 
         historyRequest.onsuccess = () => {
-          history = historyRequest.result &&
-            Array.isArray(historyRequest.result.v)
-            ? historyRequest.result.v
-            : [];
+          const old = historyRequest.result;
+          history = old && Array.isArray(old.v) ? old.v : [];
+          historyLoaded = true;
+          saveHistoryIfReady();
         };
 
         historyRequest.onerror = () => {
+          failed = true;
           try { tx.abort(); } catch (_) {}
         };
 
-        for (const [id, qty] of quantities) {
-          const request = ps.get(id);
+        // فقط یک درخواست برای هر کالا
+        for (const entry of quantities.values()) {
+          const request = ps.get(entry.id);
 
           request.onsuccess = () => {
             const p = request.result;
-            if (!p) return;
 
-            const before = stock(p);
-            const after = before + qty;
-            const updated = { ...p, stock: after };
+            if (p) {
+              const before = stock(p);
 
-            ps.put(updated);
-            restored.push(updated);
+              // اگر موجودی این کالا قبلاً ثبت نشده، آن را صفر نمی‌کنیم
+              if (before !== null) {
+                const after = before + entry.qty;
+                const updated = { ...p, stock: after };
 
-            history.push({
-              id: 'cancel-' + cancelled.id + '-' + id,
-              type: 'cancel',
-              direction: 'in',
-              productId: p.id,
-              productName: p.name || '',
-              quantity: qty,
-              before,
-              after,
-              date: V.today(),
-              createdAt: new Date().toISOString(),
-              invoiceId: cancelled.id,
-              invoiceNo: cancelled.no,
-              description: 'برگشت کالا بابت لغو فاکتور'
-            });
+                ps.put(updated);
+                restored.push(updated);
+
+                history.push({
+                  id: 'cancel-' + String(cancelled.id) +
+                    '-' + String(p.id),
+                  type: 'cancel',
+                  direction: 'in',
+                  productId: p.id,
+                  productName: p.name || '',
+                  quantity: entry.qty,
+                  before,
+                  after,
+                  date: V.today(),
+                  createdAt: new Date().toISOString(),
+                  invoiceId: cancelled.id,
+                  invoiceNo: cancelled.no,
+                  description: 'برگشت کالا بابت لغو فاکتور'
+                });
+              }
+            }
+
+            pending--;
+            saveHistoryIfReady();
           };
 
           request.onerror = () => {
+            failed = true;
             try { tx.abort(); } catch (_) {}
           };
         }
 
-        // ذخیره تاریخچه پس از دریافت پاسخ همه کالاها
-        let pending = quantities.size;
-
-        const finishHistory = () => {
-          if (pending === 0) {
-            ks.put({ k: KEY, v: history });
-          }
-        };
-
-        for (const [id] of quantities) {
-          const request = ps.get(id);
-          request.onsuccess = () => {
-            pending--;
-            finishHistory();
-          };
-        }
-
-        if (pending === 0) finishHistory();
+        if (pending === 0) saveHistoryIfReady();
 
         tx.oncomplete = resolve;
-
-        tx.onerror = () =>
-          reject(tx.error || new Error('خطا در لغو فاکتور'));
-
-        tx.onabort = () =>
-          reject(tx.error || new Error('لغو فاکتور انجام نشد'));
+        tx.onerror = () => reject(
+          tx.error || new Error('خطا در لغو فاکتور')
+        );
+        tx.onabort = () => reject(
+          tx.error || new Error('لغو فاکتور انجام نشد')
+        );
       });
 
       V.S.inv = (V.S.inv || []).map(x =>
@@ -463,7 +484,6 @@
   V.inv = function () {
     let filter = 'all';
 
-    const root = V.h('div', {});
     const search = V.h('input', {
       placeholder: 'جستجوی نام یا کد کالا'
     });
@@ -473,19 +493,21 @@
 
     const draw = () => {
       const products = V.S.products || [];
-      const all = products.length;
-      const negative = products.filter(p => stock(p) < 0).length;
-      const empty = products.filter(p => stock(p) === 0).length;
-      const low = products.filter(p =>
+      const known = products.filter(p => stock(p) !== null);
+      const negative = known.filter(p => stock(p) < 0).length;
+      const empty = known.filter(p => stock(p) === 0).length;
+      const low = known.filter(p =>
         stock(p) > 0 && stock(p) <= 5
       ).length;
+      const unknown = products.length - known.length;
 
       stats.replaceChildren(
         ...[
-          ['تعداد کالاها', all, ''],
+          ['تعداد کالاها', products.length, ''],
           ['موجودی منفی', negative, 'iv-neg'],
           ['ناموجود', empty, 'iv-neg'],
-          ['رو به اتمام', low, 'iv-low']
+          ['رو به اتمام', low, 'iv-low'],
+          ['موجودی ثبت‌نشده', unknown, '']
         ].map(([label, value, cls]) =>
           V.h('div', { class: 'iv-stat' },
             V.h('div', { class: 'iv-muted' }, label),
@@ -499,7 +521,8 @@
           ['all', 'همه'],
           ['low', 'رو به اتمام'],
           ['zero', 'ناموجود'],
-          ['negative', 'منفی']
+          ['negative', 'منفی'],
+          ['unknown', 'ثبت‌نشده']
         ].map(([key, label]) =>
           V.h('button', {
             class: filter === key ? 'on' : '',
@@ -515,11 +538,13 @@
 
       const rows = products.filter(p => {
         const s = stock(p);
+
         const matchFilter =
           filter === 'all' ||
-          (filter === 'low' && s > 0 && s <= 5) ||
+          (filter === 'low' && s !== null && s > 0 && s <= 5) ||
           (filter === 'zero' && s === 0) ||
-          (filter === 'negative' && s < 0);
+          (filter === 'negative' && s !== null && s < 0) ||
+          (filter === 'unknown' && s === null);
 
         return matchFilter &&
           (!q || V.norm(
@@ -529,8 +554,10 @@
 
       list.replaceChildren(
         ...(rows.length
-          ? rows.map(p =>
-              V.h('div', { class: 'iv-row' },
+          ? rows.map(p => {
+              const s = stock(p);
+
+              return V.h('div', { class: 'iv-row' },
                 V.h('div', { class: 'iv-info' },
                   V.h('b', {}, p.name || 'کالای بدون نام'),
                   V.h('div', { class: 'iv-muted' },
@@ -540,17 +567,15 @@
                 ),
                 V.h('button', {
                   class: 'ist-n' +
-                    (stock(p) < 0 ? ' iv-neg' :
-                      stock(p) <= 5 ? ' iv-low' : ''),
-                  onclick: () => movementForm('adjust')
-                }, V.fa(stock(p)))
-              )
-            )
-          : [
-              V.h('div', { class: 'empty' },
-                'کالایی پیدا نشد'
-              )
-            ])
+                    (s !== null && s < 0 ? ' iv-neg' :
+                      s !== null && s <= 5 ? ' iv-low' : ''),
+                  onclick: () => movementForm('adjust', p.id)
+                }, s === null ? 'ثبت موجودی' : V.fa(s))
+              );
+            })
+          : [V.h('div', { class: 'empty' },
+              'کالایی پیدا نشد'
+            )])
       );
     };
 
@@ -590,7 +615,7 @@
     draw();
   };
 
-  // منوی بیشتر
+  // افزودن انبارداری به منوی بیشتر
   const oldMore = V.views.more;
 
   V.views.more = function () {
@@ -636,9 +661,13 @@
 
         ci.dataset.st = '1';
 
+        const s = stock(p);
+
         ci.append(V.h('div', {
-          class: 'stk' + (stock(p) < 0 ? ' neg' : '')
-        }, 'موجودی: ' + V.fa(stock(p))));
+          class: 'stk' + (s !== null && s < 0 ? ' neg' : '')
+        }, s === null
+          ? 'موجودی: ثبت‌نشده'
+          : 'موجودی: ' + V.fa(s)));
       });
     }).observe(main, {
       childList: true,
