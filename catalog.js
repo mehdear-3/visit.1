@@ -1,27 +1,36 @@
 
-/* VISIT — Real scroll-linked 3D product catalog */
+/* VISIT — 3D Catalog + Floating Product Action */
 (function(){
   'use strict';
 
   V.views.catalog=()=>{
     const root=V.h('div',{class:'catalog-page'});
-    const grid=V.h('div',{class:'grid catalog-grid'});
+    const grid=V.h('div',{
+      class:'grid catalog-grid',
+      style:'padding-bottom:125px'
+    });
     const chips=V.h('div',{class:'chips'});
 
     let observer=null;
     let frame=0;
     const visible=new Set();
-    const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+
+    const clamp=(n,min,max)=>
+      Math.max(min,Math.min(max,n));
 
     const update=()=>{
       frame=0;
-      const vh=window.innerHeight||window.document.documentElement.clientHeight||700;
+
+      const vh=window.innerHeight||
+        document.documentElement.clientHeight||700;
+
       const start=vh*.92;
       const end=vh*.27;
       const range=Math.max(1,start-end);
-      const cards=window.IntersectionObserver?
-        Array.from(visible):
-        Array.from(grid.querySelectorAll('.v3d-card'));
+
+      const cards=window.IntersectionObserver
+        ?Array.from(visible)
+        :Array.from(grid.querySelectorAll('.v3d-card'));
 
       cards.forEach(card=>{
         if(!card.isConnected){
@@ -33,10 +42,18 @@
         if(!inner)return;
 
         const rect=card.getBoundingClientRect();
+
         if(rect.bottom < -180 || rect.top > vh+180)return;
 
-        const progress=clamp((start-rect.top)/range,0,1);
-        const sign=Number(card.getAttribute('data-flip-sign'))||1;
+        const progress=clamp(
+          (start-rect.top)/range,
+          0,
+          1
+        );
+
+        const sign=
+          Number(card.getAttribute('data-flip-sign'))||1;
+
         const angle=sign*180*(1-progress);
         const depth=Math.sin(progress*Math.PI)*18;
         const scale=.965+(progress*.035);
@@ -62,6 +79,7 @@
 
     V.catalogMotionCleanup=()=>{
       disconnectObserver();
+
       window.removeEventListener('scroll',schedule);
       window.removeEventListener('resize',schedule);
 
@@ -75,7 +93,9 @@
       const sign=index%2===0?1:-1;
       const q=(V.S.cart.items[p.id]||{}).q||0;
 
-      const front=V.h('div',{class:'v3d-face v3d-front'},
+      const front=V.h('div',{
+        class:'v3d-face v3d-front'
+      },
         V.pic(p),
 
         V.h('button',{
@@ -95,7 +115,9 @@
         )
       );
 
-      const back=V.h('div',{class:'v3d-face v3d-back'},
+      const back=V.h('div',{
+        class:'v3d-face v3d-back'
+      },
         V.h('img',{
           src:'logo.png',
           alt:'لوگوی ویزیت',
@@ -106,7 +128,9 @@
 
       const inner=V.h('div',{
         class:'v3d-inner',
-        style:'transform:rotateY('+(sign*180)+'deg)'
+        style:
+          'transform:rotateY('+(sign*180)+'deg);'+
+          'transition:none'
       },front,back);
 
       return V.h('div',{
@@ -119,37 +143,49 @@
     const draw=()=>{
       disconnectObserver();
 
-      chips.replaceChildren(...[''].concat(V.S.cats.map(c=>c.id)).map(id=>
-        V.h('button',{
-          class:'chip'+(V.cat===id?' on':''),
-          type:'button',
-          onclick:()=>{
-            V.cat=id;
-            draw();
-          }
-        },id?V.cname(id):'همه')
-      ));
+      chips.replaceChildren(
+        ...[''].concat(V.S.cats.map(c=>c.id)).map(id=>
+          V.h('button',{
+            class:'chip'+(V.cat===id?' on':''),
+            type:'button',
+            onclick:()=>{
+              V.cat=id;
+              draw();
+            }
+          },id?V.cname(id):'همه')
+        )
+      );
 
       const search=V.norm(V.q);
 
       const list=V.S.products.filter(p=>
         (!V.cat||p.cat===V.cat)&&
-        (!search||V.norm(p.name+' '+(p.code||'')+' '+(p.desc||'')).includes(search))
+        (
+          !search||
+          V.norm(
+            p.name+' '+(p.code||'')+' '+(p.desc||'')
+          ).includes(search)
+        )
       );
 
-      grid.replaceChildren(...(list.length?
-        list.map((p,i)=>makeCard(p,i)):
-        [V.h('div',{class:'empty'},
-          V.S.products.length?
-          'کالایی پیدا نشد':
-          'هنوز کالایی ثبت نشده. با دکمه افزودن محصول، اولین کالا را اضافه کن.'
-        )]
-      ));
+      grid.replaceChildren(
+        ...(list.length
+          ?list.map((p,i)=>makeCard(p,i))
+          :[
+            V.h('div',{class:'empty'},
+              V.S.products.length
+                ?'کالایی پیدا نشد'
+                :'هنوز کالایی ثبت نشده. با دکمه افزودن محصول، اولین کالا را اضافه کن.'
+            )
+          ]
+        )
+      );
 
       if(window.IntersectionObserver){
         observer=new IntersectionObserver(entries=>{
           entries.forEach(entry=>{
-            const inner=entry.target.querySelector('.v3d-inner');
+            const inner=
+              entry.target.querySelector('.v3d-inner');
 
             if(entry.isIntersecting){
               visible.add(entry.target);
@@ -190,21 +226,47 @@
     );
 
     const fab=V.h('button',{
-      class:'fab visit-floating-action',
+      class:'fab visit-floating-action visit-product-fab',
       type:'button',
       'aria-label':'افزودن محصول',
+      style:[
+        'position:fixed',
+        'left:16px',
+        'bottom:calc(88px + env(safe-area-inset-bottom))',
+        'z-index:20',
+        'width:auto',
+        'min-width:170px',
+        'height:54px',
+        'padding:0 22px',
+        'display:flex',
+        'align-items:center',
+        'justify-content:center',
+        'gap:9px',
+        'border-radius:999px',
+        'font-size:15px',
+        'font-weight:800',
+        'white-space:nowrap'
+      ].join(';'),
       onclick:()=>V.prodForm()
     },
-      V.h('span',{class:'visit-fab-plus'},'+'),
+      V.h('span',{
+        style:'font-size:25px;line-height:1'
+      },'+'),
       V.h('span',{},'افزودن محصول')
     );
 
     document.body.append(fab);
 
-    window.addEventListener('scroll',schedule,{passive:true});
-    window.addEventListener('resize',schedule,{passive:true});
+    window.addEventListener('scroll',schedule,{
+      passive:true
+    });
+
+    window.addEventListener('resize',schedule,{
+      passive:true
+    });
 
     draw();
+
     return root;
   };
 })();
