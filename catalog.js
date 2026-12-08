@@ -1,125 +1,210 @@
 
-const CACHE = "visit-v23";
+/* VISIT — Real scroll-linked 3D product catalog */
+(function(){
+  'use strict';
 
-const FILES = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./logo.png",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./invoice-pattern.png",
+  V.views.catalog=()=>{
+    const root=V.h('div',{class:'catalog-page'});
+    const grid=V.h('div',{class:'grid catalog-grid'});
+    const chips=V.h('div',{class:'chips'});
 
-  "./buttons.css?v=2",
-  "./style.css?v=8",
-  "./theme.css?v=11",
-  "./anim.css?v=9",
-  "./visit-updates.css?v=1",
-  "./upgrade.css?v=1",
+    let observer=null;
+    let frame=0;
+    const visible=new Set();
+    const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
-  "./ui.js?v=8",
-  "./db.js?v=8",
-  "./products.js?v=8",
-  "./cart.js?v=8",
-  "./customers.js?v=8",
-  "./catalog.js?v=8",
-  "./order.js?v=8",
-  "./invoice.js?v=8",
-  "./invoice-pattern.js?v=1",
-  "./crm.js?v=8",
-  "./home.js?v=8",
-  "./payments.js?v=4",
-  "./fx.js?v=8",
-  "./categories.js?v=8",
-  "./inventory.js?v=8",
-  "./safety.js?v=8",
-  "./calendar.js?v=1",
-  "./analytics.js?v=3",
-  "./app.js?v=10",
-  "./motion.js?v=9",
-  "./upgrade.js?v=1"
-];
+    const update=()=>{
+      frame=0;
+      const vh=window.innerHeight||window.document.documentElement.clientHeight||700;
+      const start=vh*.92;
+      const end=vh*.27;
+      const range=Math.max(1,start-end);
+      const cards=window.IntersectionObserver?
+        Array.from(visible):
+        Array.from(grid.querySelectorAll('.v3d-card'));
 
-self.addEventListener("install", event => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => cache.addAll(FILES))
-      .then(() => self.skipWaiting())
-  );
-});
-
-self.addEventListener("activate", event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys
-          .filter(k => k.startsWith("visit-") && k !== CACHE)
-          .map(k => caches.delete(k))
-      ))
-      .then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener("fetch", event => {
-  const request = event.request;
-
-  if (request.method !== "GET") return;
-
-  const url = new URL(request.url);
-
-  if (url.origin !== self.location.origin) return;
-
-  if (request.mode === "navigate") {
-    event.respondWith((async () => {
-      try {
-        const response = await fetch(request);
-
-        if (response.ok) {
-          const cache = await caches.open(CACHE);
-          await cache.put("./index.html", response.clone());
+      cards.forEach(card=>{
+        if(!card.isConnected){
+          visible.delete(card);
+          return;
         }
 
-        return response;
-      } catch (error) {
-        return await caches.match("./index.html", {
-          cacheName: CACHE
-        }) || new Response(
-          "برنامه در حالت آفلاین در دسترس نیست.",
-          { status: 503 }
+        const inner=card.querySelector('.v3d-inner');
+        if(!inner)return;
+
+        const rect=card.getBoundingClientRect();
+        if(rect.bottom < -180 || rect.top > vh+180)return;
+
+        const progress=clamp((start-rect.top)/range,0,1);
+        const sign=Number(card.getAttribute('data-flip-sign'))||1;
+        const angle=sign*180*(1-progress);
+        const depth=Math.sin(progress*Math.PI)*18;
+        const scale=.965+(progress*.035);
+
+        inner.style.transform=
+          'translateZ('+depth.toFixed(1)+'px) '+
+          'rotateY('+angle.toFixed(1)+'deg) '+
+          'scale('+scale.toFixed(3)+')';
+      });
+    };
+
+    const schedule=()=>{
+      if(!frame)frame=requestAnimationFrame(update);
+    };
+
+    const disconnectObserver=()=>{
+      if(observer){
+        observer.disconnect();
+        observer=null;
+      }
+      visible.clear();
+    };
+
+    V.catalogMotionCleanup=()=>{
+      disconnectObserver();
+      window.removeEventListener('scroll',schedule);
+      window.removeEventListener('resize',schedule);
+
+      if(frame){
+        cancelAnimationFrame(frame);
+        frame=0;
+      }
+    };
+
+    const makeCard=(p,index)=>{
+      const sign=index%2===0?1:-1;
+      const q=(V.S.cart.items[p.id]||{}).q||0;
+
+      const front=V.h('div',{class:'v3d-face v3d-front'},
+        V.pic(p),
+
+        V.h('button',{
+          class:'add',
+          type:'button',
+          'aria-label':'افزودن '+p.name+' به سبد',
+          onclick:e=>{
+            e.stopPropagation();
+            V.addCart(p.id,1);
+            draw();
+          }
+        },q?V.fa(q):'+'),
+
+        V.h('div',{class:'ci'},
+          V.h('div',{class:'nm'},p.name),
+          V.h('div',{class:'pr'},V.rial(p.price))
+        )
+      );
+
+      const back=V.h('div',{class:'v3d-face v3d-back'},
+        V.h('img',{
+          src:'logo.png',
+          alt:'لوگوی ویزیت',
+          loading:'lazy',
+          draggable:'false'
+        })
+      );
+
+      const inner=V.h('div',{
+        class:'v3d-inner',
+        style:'transform:rotateY('+(sign*180)+'deg)'
+      },front,back);
+
+      return V.h('div',{
+        class:'card v3d-card',
+        'data-flip-sign':String(sign),
+        onclick:()=>V.detail(p)
+      },inner);
+    };
+
+    const draw=()=>{
+      disconnectObserver();
+
+      chips.replaceChildren(...[''].concat(V.S.cats.map(c=>c.id)).map(id=>
+        V.h('button',{
+          class:'chip'+(V.cat===id?' on':''),
+          type:'button',
+          onclick:()=>{
+            V.cat=id;
+            draw();
+          }
+        },id?V.cname(id):'همه')
+      ));
+
+      const search=V.norm(V.q);
+
+      const list=V.S.products.filter(p=>
+        (!V.cat||p.cat===V.cat)&&
+        (!search||V.norm(p.name+' '+(p.code||'')+' '+(p.desc||'')).includes(search))
+      );
+
+      grid.replaceChildren(...(list.length?
+        list.map((p,i)=>makeCard(p,i)):
+        [V.h('div',{class:'empty'},
+          V.S.products.length?
+          'کالایی پیدا نشد':
+          'هنوز کالایی ثبت نشده. با دکمه افزودن محصول، اولین کالا را اضافه کن.'
+        )]
+      ));
+
+      if(window.IntersectionObserver){
+        observer=new IntersectionObserver(entries=>{
+          entries.forEach(entry=>{
+            const inner=entry.target.querySelector('.v3d-inner');
+
+            if(entry.isIntersecting){
+              visible.add(entry.target);
+              if(inner)inner.style.willChange='transform';
+            }else{
+              visible.delete(entry.target);
+              if(inner)inner.style.willChange='';
+            }
+          });
+
+          schedule();
+        },{
+          root:null,
+          rootMargin:'180px 0px 180px 0px',
+          threshold:0
+        });
+
+        grid.querySelectorAll('.v3d-card').forEach(card=>
+          observer.observe(card)
         );
       }
-    })());
 
-    return;
-  }
+      schedule();
+    };
 
-  event.respondWith((async () => {
-    const cached = await caches.match(request, {
-      cacheName: CACHE,
-      ignoreSearch: true
+    const search=V.h('input',{
+      placeholder:'جستجوی نام یا کد کالا در همه‌ی دسته‌ها',
+      value:V.q,
+      oninput:e=>{
+        V.q=e.target.value;
+        draw();
+      }
     });
 
-    if (cached) return cached;
+    root.append(
+      V.h('div',{class:'bar'},search,chips),
+      grid
+    );
 
-    try {
-      const response = await fetch(request);
+    const fab=V.h('button',{
+      class:'fab visit-floating-action',
+      type:'button',
+      'aria-label':'افزودن محصول',
+      onclick:()=>V.prodForm()
+    },
+      V.h('span',{class:'visit-fab-plus'},'+'),
+      V.h('span',{},'افزودن محصول')
+    );
 
-      if (response.ok) {
-        const cache = await caches.open(CACHE);
-        await cache.put(request, response.clone());
-      }
+    document.body.append(fab);
 
-      return response;
-    } catch (error) {
-      return new Response(
-        "این فایل در حالت آفلاین در دسترس نیست.",
-        {
-          status: 503,
-          headers: {
-            "Content-Type": "text/plain; charset=utf-8"
-          }
-        }
-      );
-    }
-  })());
-});
+    window.addEventListener('scroll',schedule,{passive:true});
+    window.addEventListener('resize',schedule,{passive:true});
+
+    draw();
+    return root;
+  };
+})();
