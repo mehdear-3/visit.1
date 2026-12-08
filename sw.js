@@ -9,7 +9,8 @@ const FILES = [
   "./icon-192.png",
   "./icon-512.png",
   "./invoice-pattern.png",
-
+  
+  "./buttons.css?v=1",
   "./style.css?v=8",
   "./theme.css?v=11",
   "./anim.css?v=8",
