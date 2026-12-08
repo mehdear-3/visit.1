@@ -1,5 +1,5 @@
 
-/* VISIT — تاریخ فاکتور و صندوق تسویه */
+/* VISIT — تاریخ شمسی فاکتور و صندوق تسویه */
 
 (function () {
   'use strict';
@@ -12,14 +12,12 @@
 
   V.invoice.show = function (inv, target) {
     const result = originalShow.call(V.invoice, inv, target);
-    const w = target || null;
 
-    // در حالت بازکردن معمولی، پنجره را از طریق نامعتبر حدس نمی‌زنیم.
-    // وضعیت در فهرست صندوق و اطلاعات ذخیره‌شده معتبر است.
     if (result && inv && inv.paymentStatus === 'unpaid') {
       try {
-        const doc = w ? w.document : null;
+        const doc = target ? target.document : null;
         const meta = doc && doc.querySelector('.meta');
+
         if (meta) {
           const status = doc.createElement('div');
           status.textContent = 'وضعیت: پرداخت‌نشده';
@@ -33,8 +31,7 @@
     return result;
   };
 
-  // فرم انتخاب تاریخ؛ ساخت مستقیم input برای جلوگیری از تبدیل
-  // ناخواسته آن به ورودی متنی توسط calendar.js
+  // فرم صدور فاکتور با تاریخ شمسی
   V.invoice.make = function () {
     const c = V.calc();
 
@@ -43,11 +40,16 @@
       return;
     }
 
+    const today = V.today();
+    const jalaliToday = V.toJalali(today, 'date');
+
     const dateInput = V.h('input', {
-  type: 'date',
-  value: V.today(),
-  placeholder: 'سال/ماه/روز'
-});
+      type: 'text',
+      inputmode: 'numeric',
+      placeholder: 'سال/ماه/روز',
+      value: jalaliToday,
+      autocomplete: 'off'
+    });
 
     const field = V.h('div', { class: 'fld' },
       V.h('label', {}, 'تاریخ فاکتور'),
@@ -55,7 +57,7 @@
     );
 
     const hint = V.h('div', { class: 'mu' },
-      'تاریخ انتخاب‌شده روی فاکتور ثبت می‌شود.'
+      'تاریخ را به شمسی وارد کن؛ مثال: ۱۴۰۵/۰۹/۱۷'
     );
 
     let close;
@@ -70,15 +72,17 @@
       class: 'btn',
       type: 'button',
       onclick: () => {
-        const date = dateInput.value;
+        const date = V.fromJalali(dateInput.value, 'date');
 
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-          V.toast('لطفاً تاریخ فاکتور را انتخاب کن');
+        if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+          V.toast('تاریخ شمسی معتبر وارد کن');
           return;
         }
 
         const d = new Date(date + 'T12:00:00');
-        if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) {
+
+        if (isNaN(d.getTime()) ||
+            d.toISOString().slice(0, 10) !== date) {
           V.toast('تاریخ انتخاب‌شده معتبر نیست');
           return;
         }
@@ -88,7 +92,10 @@
       }
     }, 'تأیید و صدور فاکتور');
 
-    close = V.sheet('تاریخ فاکتور', field, hint,
+    close = V.sheet(
+      'تاریخ فاکتور',
+      field,
+      hint,
       V.h('div', { class: 'acts' }, cancel, confirm)
     );
   };
@@ -107,7 +114,6 @@
       return;
     }
 
-    // پنجره در همان رویداد کلیک باز می‌شود تا مسدود نشود
     const invoiceWindow = window.open('', '_blank');
 
     if (!invoiceWindow) {
@@ -179,8 +185,6 @@
       items,
       sub: Number(c.sub) || 0,
       pay: Number(c.pay) || 0,
-
-      // وضعیت مالی فاکتور
       paymentStatus: 'unpaid',
       paidAt: null
     };
@@ -205,10 +209,12 @@
         );
 
         tx.objectStore('invoices').put(inv);
+
         tx.objectStore('kv').put({
           k: 'settings',
           v: nextSettings
         });
+
         tx.objectStore('kv').put({
           k: 'cart',
           v: nextCart
@@ -219,9 +225,11 @@
         });
 
         tx.oncomplete = resolve;
+
         tx.onerror = () => reject(
           tx.error || new Error('خطا در ذخیره اطلاعات')
         );
+
         tx.onabort = () => reject(
           tx.error || new Error('ذخیره فاکتور لغو شد')
         );
@@ -291,14 +299,17 @@
                   V.h('b', {}, 'فاکتور ' + V.fa(inv.no)),
                   V.h('span', { class: 'mu' }, V.jd(inv.date))
                 ),
+
                 V.h('div', { class: 'ln' },
                   V.h('span', {}, customer),
                   V.h('b', {}, money(inv.pay))
                 ),
+
                 V.h('button', {
                   class: 'btn sec full',
                   onclick: () => V.invoice.show(inv)
                 }, 'مشاهده فاکتور'),
+
                 V.h('button', {
                   class: 'btn full',
                   onclick: async () => {
@@ -321,6 +332,7 @@
 
                       V.toast('تسویه فاکتور ثبت شد');
                       draw();
+
                       if (V.view === 'home') V.refresh();
 
                     } catch (e) {
@@ -340,7 +352,7 @@
       );
     };
 
-    const close = V.sheet(
+    V.sheet(
       'صندوق پرداخت‌نشده',
       summary,
       content
@@ -359,6 +371,7 @@
     if (!page) return root;
 
     const rows = (V.S.inv || []).filter(unpaid);
+
     const total = rows.reduce(
       (s, inv) => s + (Number(inv.pay) || 0), 0
     );
@@ -372,17 +385,22 @@
         V.h('b', {}, 'صندوق پرداخت‌نشده'),
         V.h('span', {}, '›')
       ),
+
       V.h('div', { class: 'mts' },
         V.h('div', { class: 'mt' },
           V.h('div', { class: 'mu' }, 'تعداد فاکتور'),
           V.h('b', {}, V.fa(rows.length))
         ),
+
         V.h('div', { class: 'mt' },
           V.h('div', { class: 'mu' }, 'مجموع طلب'),
           V.h('b', {}, money(total))
         )
       ),
-      V.h('div', { class: 'mu' }, 'برای مشاهده و ثبت تسویه لمس کن')
+
+      V.h('div', { class: 'mu' },
+        'برای مشاهده و ثبت تسویه لمس کن'
+      )
     );
 
     page.insertBefore(box, page.children[1] || null);
