@@ -11,7 +11,12 @@
   "orientation": "portrait",
   "background_color": "#222831",
   "theme_color": "#222831",
-  "description": "کاتالوگ، سبد خرید و فاکتور برای ویزیتور",
+  "description": "کاتالوگ، مدیریت مشتریان، محصولات، سفارش و فاکتور برای ویزیتور",
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "icon-192.png",
