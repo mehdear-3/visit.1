@@ -1,5 +1,5 @@
 
-const CACHE = "visit-v28";
+const CACHE = "visit-v29";
 
 const FILES = [
   "./",
@@ -32,7 +32,7 @@ const FILES = [
   "./fx.js?v=8",
   "./categories.js?v=8",
   "./inventory.js?v=8",
-  "./safety.js?v=8",
+  "./safety.js?v=9",
   "./calendar.js?v=1",
   "./analytics.js?v=3",
   "./app.js?v=11",
@@ -53,8 +53,10 @@ self.addEventListener("activate", event => {
     caches.keys()
       .then(keys => Promise.all(
         keys
-          .filter(k => k.startsWith("visit-") && k !== CACHE)
-          .map(k => caches.delete(k))
+          .filter(key =>
+            key.startsWith("visit-") && key !== CACHE
+          )
+          .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
@@ -80,6 +82,7 @@ self.addEventListener("fetch", event => {
         }
 
         return response;
+
       } catch (error) {
         return await caches.match("./index.html", {
           cacheName: CACHE
@@ -110,6 +113,7 @@ self.addEventListener("fetch", event => {
       }
 
       return response;
+
     } catch (error) {
       return new Response(
         "این فایل در حالت آفلاین در دسترس نیست.",
