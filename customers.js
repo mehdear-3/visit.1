@@ -1,5 +1,5 @@
 
-// مشتریان: لیست، جستجو، فرم کامل، انتخاب مشتری برای سبد
+// VISIT — Customer management with invoice-history protection
 
 V.CF=[
   ['name','نام و نام خانوادگی *'],
@@ -13,6 +13,39 @@ V.CF=[
   ['note','یادداشت','area']
 ];
 
+// حذف امن: مشتری دارای سابقه فاکتور حذف نمی‌شود.
+V.deleteCustomerSafely=async id=>{
+  const key=String(id);
+  const linked=(V.S.inv||[]).some(inv=>
+    String(inv?.cust?.id??'')===key ||
+    String(inv?.buyer?.id??'')===key
+  );
+
+  if(linked){
+    V.toast('این مشتری سابقه فاکتور دارد و برای حفظ سوابق حذف نمی‌شود');
+    return false;
+  }
+
+  if(!window.confirm('این مشتری حذف شود؟')) return false;
+
+  try{
+    await V.db.del('customers',id);
+    V.S.custs=(V.S.custs||[]).filter(x=>String(x.id)!==key);
+
+    if(String(V.S.cart?.cust??'')===key){
+      V.S.cart.cust='';
+      await V.saveCart();
+    }
+
+    V.toast('مشتری حذف شد');
+    return true;
+  }catch(error){
+    console.error('Customer delete error:',error);
+    V.toast('حذف مشتری انجام نشد');
+    return false;
+  }
+};
+
 V.custForm=(c,done)=>{
   const e=!!c;
   c=c||{};
@@ -24,33 +57,32 @@ V.custForm=(c,done)=>{
       return;
     }
 
-    const o={id:c.id||V.id()};
+    const o={...c,id:c.id||V.id()};
     V.CF.forEach(([k])=>o[k]=f[k].value.trim());
 
-    await V.db.put('customers',o);
+    try{
+      await V.db.put('customers',o);
 
-    const i=V.S.custs.findIndex(x=>x.id===o.id);
-    if(i<0)V.S.custs.unshift(o);
-    else V.S.custs[i]=o;
+      const i=V.S.custs.findIndex(x=>String(x.id)===String(o.id));
+      if(i<0)V.S.custs.unshift(o);
+      else V.S.custs[i]=o;
 
-    close();
-    if(done)done(o);
-    V.refresh();
+      close();
+      if(done)done(o);
+      V.refresh();
+      V.toast('اطلاعات مشتری ذخیره شد');
+    }catch(error){
+      console.error(error);
+      V.toast('ذخیره مشتری ناموفق بود');
+    }
   };
 
   const del=async()=>{
-    if(!confirm('این مشتری حذف شود؟'))return;
-
-    await V.db.del('customers',c.id);
-    V.S.custs=V.S.custs.filter(x=>x.id!==c.id);
-
-    if(V.S.cart.cust===c.id){
-      V.S.cart.cust='';
-      V.saveCart();
+    const ok=await V.deleteCustomerSafely(c.id);
+    if(ok){
+      close();
+      V.refresh();
     }
-
-    close();
-    V.refresh();
   };
 
   const close=V.sheet(
@@ -85,9 +117,9 @@ V.custForm=(c,done)=>{
 V.custList=(box,q,pick)=>{
   const s=V.norm(q);
 
-  const list=V.S.custs.filter(c=>
+  const list=(V.S.custs||[]).filter(c=>
     !s||V.norm(
-      c.name+' '+c.shop+' '+c.phone+' '+c.city
+      (c.name||'')+' '+(c.shop||'')+' '+(c.phone||'')+' '+(c.city||'')
     ).includes(s)
   );
 
@@ -99,11 +131,9 @@ V.custList=(box,q,pick)=>{
           onclick:()=>pick(c)
         },
           V.h('div',{class:'inf'},
-            V.h('b',{},c.name),
+            V.h('b',{},c.name||'بدون نام'),
             V.h('div',{class:'mu'},
-              [c.shop,c.phone,c.city]
-                .filter(Boolean)
-                .join('، ')
+              [c.shop,c.phone,c.city].filter(Boolean).join('، ')
             )
           ),
           V.h('span',{},'›')
@@ -114,7 +144,7 @@ V.custList=(box,q,pick)=>{
           class:'empty',
           style:'grid-column:auto'
         },
-          V.S.custs.length
+          (V.S.custs||[]).length
             ?'مشتری پیدا نشد'
             :'هنوز مشتری ثبت نشده'
         )
@@ -160,12 +190,7 @@ V.views.custs=()=>{
     style:'padding-bottom:115px'
   });
 
-  const draw=q=>V.custList(
-    box,
-    q,
-    c=>V.custForm(c)
-  );
-
+  const draw=q=>V.custList(box,q,c=>V.custForm(c));
   draw('');
 
   const search=V.h('input',{
