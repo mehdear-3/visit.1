@@ -1,5 +1,5 @@
 
-const CACHE = "visit-v29";
+const CACHE = "visit-v30";
 
 const FILES = [
   "./",
@@ -21,12 +21,12 @@ const FILES = [
   "./db.js?v=8",
   "./products.js?v=8",
   "./cart.js?v=8",
-  "./customers.js?v=9",
+  "./customers.js?v=10",
   "./catalog.js?v=11",
   "./order.js?v=8",
   "./invoice.js?v=8",
   "./invoice-pattern.js?v=1",
-  "./crm.js?v=8",
+  "./crm.js?v=9",
   "./home.js?v=8",
   "./payments.js?v=4",
   "./fx.js?v=8",
@@ -82,7 +82,6 @@ self.addEventListener("fetch", event => {
         }
 
         return response;
-
       } catch (error) {
         return await caches.match("./index.html", {
           cacheName: CACHE
@@ -113,7 +112,6 @@ self.addEventListener("fetch", event => {
       }
 
       return response;
-
     } catch (error) {
       return new Response(
         "این فایل در حالت آفلاین در دسترس نیست.",
