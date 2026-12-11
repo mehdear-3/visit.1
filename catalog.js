@@ -1,9 +1,52 @@
 
-/* VISIT — 3D Catalog + Floating Product Action */
+/* VISIT — Lightweight scroll-reveal catalog */
 (function(){
   'use strict';
 
+  const STYLE_ID='visit-catalog-scroll-reveal-style';
+
+  function installCatalogMotion(){
+    if(document.getElementById(STYLE_ID))return;
+
+    const style=document.createElement('style');
+    style.id=STYLE_ID;
+    style.textContent=`
+      .catalog-grid{perspective:none!important}
+      .catalog-grid .catalog-card{
+        opacity:0;
+        transform:translate3d(0,18px,0) scale(.985);
+        transition:
+          opacity 420ms cubic-bezier(.22,.75,.25,1),
+          transform 480ms cubic-bezier(.22,.75,.25,1);
+        transition-delay:var(--catalog-delay,0ms);
+        will-change:opacity,transform;
+        backface-visibility:hidden;
+        -webkit-backface-visibility:hidden;
+      }
+      .catalog-grid .catalog-card.is-visible{
+        opacity:1;
+        transform:translate3d(0,0,0) scale(1);
+        will-change:auto;
+      }
+      .catalog-grid .catalog-card:active{
+        transform:scale(.975);
+      }
+      @media(prefers-reduced-motion:reduce){
+        .catalog-grid .catalog-card,
+        .catalog-grid .catalog-card.is-visible{
+          opacity:1!important;
+          transform:none!important;
+          transition:none!important;
+          will-change:auto!important;
+        }
+      }
+    `;
+    document.head.append(style);
+  }
+
   V.views.catalog=()=>{
+    installCatalogMotion();
+
     const root=V.h('div',{class:'catalog-page'});
     const grid=V.h('div',{
       class:'grid catalog-grid',
@@ -12,89 +55,26 @@
     const chips=V.h('div',{class:'chips'});
 
     let observer=null;
-    let frame=0;
-    const visible=new Set();
 
-    const clamp=(n,min,max)=>
-      Math.max(min,Math.min(max,n));
-
-    const update=()=>{
-      frame=0;
-
-      const vh=window.innerHeight||
-        document.documentElement.clientHeight||700;
-
-      const start=vh*.92;
-      const end=vh*.27;
-      const range=Math.max(1,start-end);
-
-      const cards=window.IntersectionObserver
-        ?Array.from(visible)
-        :Array.from(grid.querySelectorAll('.v3d-card'));
-
-      cards.forEach(card=>{
-        if(!card.isConnected){
-          visible.delete(card);
-          return;
-        }
-
-        const inner=card.querySelector('.v3d-inner');
-        if(!inner)return;
-
-        const rect=card.getBoundingClientRect();
-
-        if(rect.bottom < -180 || rect.top > vh+180)return;
-
-        const progress=clamp(
-          (start-rect.top)/range,
-          0,
-          1
-        );
-
-        const sign=
-          Number(card.getAttribute('data-flip-sign'))||1;
-
-        const angle=sign*180*(1-progress);
-        const depth=Math.sin(progress*Math.PI)*18;
-        const scale=.965+(progress*.035);
-
-        inner.style.transform=
-          'translateZ('+depth.toFixed(1)+'px) '+
-          'rotateY('+angle.toFixed(1)+'deg) '+
-          'scale('+scale.toFixed(3)+')';
-      });
-    };
-
-    const schedule=()=>{
-      if(!frame)frame=requestAnimationFrame(update);
-    };
-
-    const disconnectObserver=()=>{
+    const stopObserver=()=>{
       if(observer){
         observer.disconnect();
         observer=null;
       }
-      visible.clear();
     };
 
     V.catalogMotionCleanup=()=>{
-      disconnectObserver();
-
-      window.removeEventListener('scroll',schedule);
-      window.removeEventListener('resize',schedule);
-
-      if(frame){
-        cancelAnimationFrame(frame);
-        frame=0;
-      }
+      stopObserver();
     };
 
     const makeCard=(p,index)=>{
-      const sign=index%2===0?1:-1;
       const q=(V.S.cart.items[p.id]||{}).q||0;
+      const delay=(index%5)*32;
 
-      const front=V.h('div',{
-        class:'v3d-face v3d-front'
+      return V.h('div',{
+        class:'card catalog-card',
+        style:'--catalog-delay:'+delay+'ms',
+        onclick:()=>V.detail(p)
       },
         V.pic(p),
 
@@ -114,34 +94,33 @@
           V.h('div',{class:'pr'},V.rial(p.price))
         )
       );
+    };
 
-      const back=V.h('div',{
-        class:'v3d-face v3d-back'
-      },
-        V.h('img',{
-          src:'logo.png',
-          alt:'لوگوی ویزیت',
-          loading:'lazy',
-          draggable:'false'
-        })
-      );
+    const revealCards=()=>{
+      const cards=Array.from(grid.querySelectorAll('.catalog-card'));
 
-      const inner=V.h('div',{
-        class:'v3d-inner',
-        style:
-          'transform:rotateY('+(sign*180)+'deg);'+
-          'transition:none'
-      },front,back);
+      if(!('IntersectionObserver' in window)){
+        cards.forEach(card=>card.classList.add('is-visible'));
+        return;
+      }
 
-      return V.h('div',{
-        class:'card v3d-card',
-        'data-flip-sign':String(sign),
-        onclick:()=>V.detail(p)
-      },inner);
+      observer=new IntersectionObserver(entries=>{
+        entries.forEach(entry=>{
+          if(!entry.isIntersecting)return;
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        });
+      },{
+        root:null,
+        rootMargin:'0px 0px -6% 0px',
+        threshold:.06
+      });
+
+      cards.forEach(card=>observer.observe(card));
     };
 
     const draw=()=>{
-      disconnectObserver();
+      stopObserver();
 
       chips.replaceChildren(
         ...[''].concat(V.S.cats.map(c=>c.id)).map(id=>
@@ -157,14 +136,11 @@
       );
 
       const search=V.norm(V.q);
-
       const list=V.S.products.filter(p=>
         (!V.cat||p.cat===V.cat)&&
         (
           !search||
-          V.norm(
-            p.name+' '+(p.code||'')+' '+(p.desc||'')
-          ).includes(search)
+          V.norm(p.name+' '+(p.code||'')+' '+(p.desc||'')).includes(search)
         )
       );
 
@@ -181,34 +157,7 @@
         )
       );
 
-      if(window.IntersectionObserver){
-        observer=new IntersectionObserver(entries=>{
-          entries.forEach(entry=>{
-            const inner=
-              entry.target.querySelector('.v3d-inner');
-
-            if(entry.isIntersecting){
-              visible.add(entry.target);
-              if(inner)inner.style.willChange='transform';
-            }else{
-              visible.delete(entry.target);
-              if(inner)inner.style.willChange='';
-            }
-          });
-
-          schedule();
-        },{
-          root:null,
-          rootMargin:'180px 0px 180px 0px',
-          threshold:0
-        });
-
-        grid.querySelectorAll('.v3d-card').forEach(card=>
-          observer.observe(card)
-        );
-      }
-
-      schedule();
+      revealCards();
     };
 
     const search=V.h('input',{
@@ -249,22 +198,11 @@
       ].join(';'),
       onclick:()=>V.prodForm()
     },
-      V.h('span',{
-        style:'font-size:25px;line-height:1'
-      },'+'),
+      V.h('span',{style:'font-size:25px;line-height:1'},'+'),
       V.h('span',{},'افزودن محصول')
     );
 
     document.body.append(fab);
-
-    window.addEventListener('scroll',schedule,{
-      passive:true
-    });
-
-    window.addEventListener('resize',schedule,{
-      passive:true
-    });
-
     draw();
 
     return root;
